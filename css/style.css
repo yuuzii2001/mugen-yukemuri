@@ -1,14 +1,14 @@
 /* =====================================================================
- * MUGEN YUKEMURI v1.0 - スタイルシート
+ * MUGEN YUKEMURI v2.0 - 和風漆黒×金箔スタイルシート
  * ===================================================================== */
 :root {
-    --bg-base: #07060c;
-    --accent-gold: #ffd700;
+    --bg-base: #07050c;
+    --accent-gold: #f59e0b;
 }
 
 ::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: #07060c; }
-::-webkit-scrollbar-thumb { background: #3b2a5c; border-radius: 4px; }
+::-webkit-scrollbar-track { background: #07050c; }
+::-webkit-scrollbar-thumb { background: #4c2d73; border-radius: 4px; }
 
 body {
     background-color: var(--bg-base);
@@ -19,10 +19,28 @@ body {
 
 .font-cinzel { font-family: 'Cinzel', serif; }
 
+.dpad-btn {
+    background: rgba(16, 12, 28, 0.82);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 10px;
+    color: #fef3c7;
+    font-weight: 900;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    transition: transform 0.08s;
+}
+.dpad-btn:active {
+    transform: scale(0.9);
+    background: rgba(245, 158, 11, 0.45);
+}
+
 .toast-msg {
-    animation: slideUp 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    animation: slideUp 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
 }
 @keyframes slideUp {
-    from { transform: translateY(18px); opacity: 0; }
+    from { transform: translateY(16px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
 }
