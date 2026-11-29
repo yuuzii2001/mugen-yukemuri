@@ -1,10 +1,11 @@
 /* =====================================================================
- * MUGEN YUKEMURI v3.0 - アカウント・拠点・4枠ショートカット・ダッシュ・AIエンジン
+ * MUGEN YUKEMURI v3.2 - タップ自動歩行・カーブ追従ダッシュ・中断セーブ・完全改修エンジン
  * ===================================================================== */
 
 const AccountMgr = {
     KEY: "mugen_yukemuri_accounts_v3",
     SAVE_PREFIX: "mugen_yukemuri_save_v3_",
+    RUN_PREFIX: "mugen_yukemuri_run_v3_",
     currentId: null,
 
     hash(s) {
@@ -62,6 +63,7 @@ const AccountMgr = {
         this.currentId = id;
         all[id].lastPlayed = Date.now();
         this.saveAll(all);
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         Engine.bootAccount(all[id], isNew);
     },
 
@@ -76,6 +78,7 @@ const AccountMgr = {
     },
 
     logout() {
+        Engine.cancelAuto();
         Engine.save(false);
         this.currentId = null;
         UI.showScreen("title");
@@ -93,6 +96,7 @@ const AccountMgr = {
         delete all[this.currentId];
         this.saveAll(all);
         localStorage.removeItem(this.SAVE_PREFIX + this.currentId);
+        localStorage.removeItem(this.RUN_PREFIX + this.currentId);
         this.currentId = null;
         UI.toggleModal("save-modal", false);
         UI.showScreen("title");
@@ -151,6 +155,11 @@ const Engine = {
     forgeBaseUid: null,
     forgeMatUid: null,
 
+    // 自動歩行・自動回復用ステート
+    autoTimer: null,
+    autoPath: [],
+    autoTarget: null,
+
     createFreshProfile(name) {
         const w = makeItemInstance("katana_murasame", 1, [], false);
         const sh = makeItemInstance("shield_oni", 1, [], false);
@@ -189,12 +198,71 @@ const Engine = {
     },
 
     enterHub() {
+        this.cancelAuto();
         this.inDungeon = false;
         this.run = null;
         this.dashMode = false;
         UI.showScreen("hub");
         UI.refreshHub();
+        this.updateResumeButton();
         this.save(false);
+    },
+
+    /* ---------------- 中断セーブ（探索状態の自動保存＆再開） ---------------- */
+    getSavedRunState() {
+        if (!AccountMgr.currentId) return null;
+        try {
+            const raw = localStorage.getItem(AccountMgr.RUN_PREFIX + AccountMgr.currentId);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || parsed.dead || !parsed.mapData) return null;
+            return parsed;
+        } catch { return null; }
+    },
+
+    saveRunState() {
+        if (!AccountMgr.currentId || !this.inDungeon || !this.run || this.run.dead) return;
+        try {
+            const snap = Object.assign({}, this.run, { effects: [], floats: [], shake: 0 });
+            localStorage.setItem(AccountMgr.RUN_PREFIX + AccountMgr.currentId, JSON.stringify(snap));
+            this.save(false);
+        } catch (e) { console.warn("run autosave skipped", e); }
+    },
+
+    clearRunState() {
+        if (!AccountMgr.currentId) return;
+        localStorage.removeItem(AccountMgr.RUN_PREFIX + AccountMgr.currentId);
+    },
+
+    updateResumeButton() {
+        const btn = document.getElementById("btn-resume-run");
+        const num = document.getElementById("resume-floor-num");
+        if (!btn) return;
+        const saved = this.getSavedRunState();
+        if (saved) {
+            if (num) num.innerText = saved.floor || 1;
+            btn.classList.remove("hidden");
+        } else {
+            btn.classList.add("hidden");
+        }
+    },
+
+    resumeDungeonRun() {
+        const saved = this.getSavedRunState();
+        if (!saved) { UI.toast("⚠️ 再開できる中断データがないぞ！", "amber"); this.updateResumeButton(); return; }
+        this.cancelAuto();
+        this.run = Object.assign(saved, { effects: [], floats: [], shake: 0, dead: false });
+        this.inDungeon = true;
+        this.dashMode = false;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        document.getElementById("game-log").innerHTML = "";
+        UI.showScreen("dungeon");
+        UI.log(`=== 🌀 第 ${this.run.floor} 階層から探索を再開！ ===`, "text-cyan-300 font-black");
+        UI.log(`🎲 フロア変異：【${this.run.mutation.name}】${this.run.mutation.desc}`, "text-rose-300");
+        this.updateVision();
+        UI.refreshDungeonHUD();
+        DungeonCanvas.ensureSizeAndRender();
+        SFX.buff();
     },
 
     /* ---------------- 拠点機能：カオス温泉 / 倉庫 / 合成釜 / 仕入れ ---------------- */
@@ -279,6 +347,7 @@ const Engine = {
         if (mat.cursed) base.cursed = true;
         if (p.weaponUid === mat.uid) p.weaponUid = base.uid;
         if (p.shieldUid === mat.uid) p.shieldUid = base.uid;
+        p.quickSlots = p.quickSlots.map(q => q === mat.uid ? null : q);
         p.inventory.splice(matIdx, 1);
 
         this.forgeBaseUid = null;
@@ -350,6 +419,7 @@ const Engine = {
 
     triggerQuickSlot(slotIdx) {
         if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
         const p = this.profile;
         const uid = p.quickSlots && p.quickSlots[slotIdx];
         if (!uid) {
@@ -363,7 +433,6 @@ const Engine = {
             UI.toast(`⚡ 枠[${slotIdx + 1}]の道具はもう使い切ったぞ！`, "amber");
             return;
         }
-        // 地雷や凍ったおにぎりはクイック押下でそのまま敵へ投げる親切仕様！
         const action = (item.cat === "weapon" || item.cat === "shield") ? "equip"
                      : (item.cat === "mine" || item.frozen) ? "throw"
                      : "use";
@@ -375,19 +444,63 @@ const Engine = {
         if (!Array.isArray(p.quickSlots)) return;
         const idx = p.quickSlots.indexOf(consumedItem.uid);
         if (idx === -1) return;
-        // 同じキーの予備があれば自動で引き継ぐ！
         const replacement = p.inventory.find(x => x.key === consumedItem.key && x.uid !== consumedItem.uid);
         p.quickSlots[idx] = replacement ? replacement.uid : null;
+    },
+
+    /* ---------------- 幾何・安全ヘルパー ---------------- */
+    inBounds(x, y) {
+        return x >= 0 && x < MapGen.width && y >= 0 && y < MapGen.height;
+    },
+
+    // 斜め角抜け・角越し攻撃の共通判定（両脇のどちらかが壁なら斜め不可）
+    canStepDiag(x, y, dx, dy) {
+        if (dx === 0 || dy === 0) return true;
+        const g = this.run.mapData.grid;
+        if (!this.inBounds(x + dx, y) || !this.inBounds(x, y + dy)) return false;
+        return g[y][x + dx] !== 0 && g[y + dy][x] !== 0;
+    },
+
+    // ドロップアイテムが既存アイテムに重ならないよう空き床へ配置
+    dropItemNear(x, y, item) {
+        const m = this.run.mapData;
+        const dirs = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+        for (const [dx, dy] of dirs) {
+            const nx = x + dx, ny = y + dy;
+            if (!this.inBounds(nx, ny) || m.grid[ny][nx] === 0 || m.grid[ny][nx] === 3) continue;
+            if (!m.groundItems.some(g => g.x === nx && g.y === ny)) {
+                m.groundItems.push({ x: nx, y: ny, item });
+                return;
+            }
+        }
+        m.groundItems.push({ x, y, item });
+    },
+
+    checkShopThiefExit() {
+        const r = this.run, m = r.mapData;
+        if (!r || !m || r.debt <= 0 || r.thiefMode) return;
+        if (m.roomGrid[r.py][r.px] !== m.shopRoomId) {
+            this.triggerThiefMode();
+        }
+    },
+
+    confirmGiveUp() {
+        if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
+        if (confirm("迷宮の探索を諦めて『湯けむり万屋』へ帰還しますか？（※手持ちの道具は失われますが倉庫と基本装備は無事です）")) {
+            this.run.dead = true;
+            this.finishRun(false, `第${this.run.floor}層から探索を断念し、湯けむり万屋へ逃げ帰った……`);
+        }
     },
 
     /* ---------------- ランダムアイテム＆未識別 ---------------- */
     rollRandomItem(floor, isShop = false) {
         const r = Math.random();
         let cat = "herb";
-        if (r < 0.22) cat = "weapon";
-        else if (r < 0.40) cat = "shield";
-        else if (r < 0.54) cat = "food";
-        else if (r < 0.72) cat = "herb";
+        if (r < 0.20) cat = "weapon";
+        else if (r < 0.37) cat = "shield";
+        else if (r < 0.55) cat = "food";
+        else if (r < 0.73) cat = "herb";
         else if (r < 0.86) cat = "scroll";
         else if (r < 0.95) cat = "staff";
         else cat = "pot";
@@ -428,6 +541,11 @@ const Engine = {
     startDungeonRun(barehandedMode = false) {
         const p = this.profile;
         if (barehandedMode) {
+            if (p.inventory.length + p.warehouse.length > 30) {
+                SFX.alert();
+                UI.toast(`⚠️ 倉庫の空きが足りない（手持ち${p.inventory.length}個を預けるには倉庫に空きが必要）！`, "rose");
+                return;
+            }
             while (p.inventory.length > 0 && p.warehouse.length < 30) {
                 const it = p.inventory.pop();
                 if (it.uid === p.weaponUid) p.weaponUid = null;
@@ -441,6 +559,9 @@ const Engine = {
                 p.quickSlots[0] = o.uid;
             }
         }
+
+        this.cancelAuto();
+        this.clearRunState();
 
         const fakeNames = {};
         const herbs = ITEM_TEMPLATES.filter(t => t.cat === "herb");
@@ -467,12 +588,14 @@ const Engine = {
         this.inDungeon = true;
         this.dashMode = false;
         this.profile.onsenFreeUsed = false;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         document.getElementById("game-log").innerHTML = "";
         UI.showScreen("dungeon");
         this.setupFloor(1);
     },
 
     setupFloor(floorNum) {
+        this.cancelAuto();
         const r = this.run;
         r.floor = floorNum;
         r.thiefMode = false;
@@ -484,8 +607,12 @@ const Engine = {
             this.save(false);
         }
 
-        if (floorNum === 1) r.mutation = FLOOR_MUTATIONS[0];
-        else {
+        if (floorNum === 1) {
+            r.mutation = FLOOR_MUTATIONS[0];
+        } else if (floorNum === 2) {
+            const safeMuts = FLOOR_MUTATIONS.filter(x => ["blizzard", "minefield", "goldrush", "darkness"].includes(x.id));
+            r.mutation = Math.random() < 0.65 ? safeMuts[Math.floor(Math.random() * safeMuts.length)] : FLOOR_MUTATIONS[0];
+        } else {
             r.mutation = Math.random() < 0.72
                 ? FLOOR_MUTATIONS[1 + Math.floor(Math.random() * (FLOOR_MUTATIONS.length - 1))]
                 : FLOOR_MUTATIONS[0];
@@ -498,7 +625,7 @@ const Engine = {
         r.visible = Array.from({ length: MapGen.height }, () => Array(MapGen.width).fill(false));
 
         this.updateVision();
-        this.autoFaceNearestEnemy();
+        this.saveRunState();
 
         UI.log(`=== 🌀 第 ${floorNum} 階層へ到達 ===`, "text-amber-300 font-black");
         UI.log(`🎲 フロア変異：【${r.mutation.name}】${r.mutation.desc}`, "text-rose-300");
@@ -514,12 +641,21 @@ const Engine = {
         DungeonCanvas.ensureSizeAndRender();
     },
 
-    /* ---------------- 視界・自動振り向き・便利ダッシュ ---------------- */
+    /* ---------------- 自動歩行・自動回復・カーブ追従ダッシュ ---------------- */
+    cancelAuto() {
+        if (this.autoTimer) {
+            clearInterval(this.autoTimer);
+            this.autoTimer = null;
+        }
+        this.autoPath = [];
+        this.autoTarget = null;
+    },
+
     toggleAutoFace() {
         this.autoFace = !this.autoFace;
         const b = document.getElementById("btn-autoface");
         if (b) {
-            b.innerText = this.autoFace ? "🎯 自動向:ON" : "🎯 自動向:OFF";
+            b.innerText = this.autoFace ? "🎯 自動照準:ON" : "🎯 自動照準:OFF";
             b.className = this.autoFace
                 ? "px-2 py-1 rounded-xl bg-cyan-950 border border-cyan-400/60 text-cyan-200 text-[10px] font-black"
                 : "px-2 py-1 rounded-xl bg-slate-800 border border-slate-600 text-slate-400 text-[10px] font-black";
@@ -537,48 +673,277 @@ const Engine = {
         }
     },
 
-    autoFaceNearestEnemy() {
+    // 攻撃・杖・投擲時のみ、正面に敵がいなければ攻撃可能な隣接敵へ自動照準！
+    autoAimForCombat() {
         if (!this.autoFace || !this.run || !this.run.mapData) return;
         const r = this.run, m = r.mapData;
-        const adj = m.monsters.find(e => e.hp > 0 && e.hostile && Math.abs(e.x - r.px) <= 1 && Math.abs(e.y - r.py) <= 1);
+        const fx = r.px + r.dir.dx, fy = r.py + r.dir.dy;
+        if (this.canStepDiag(r.px, r.py, r.dir.dx, r.dir.dy) &&
+            m.monsters.some(e => e.hp > 0 && e.hostile && e.x === fx && e.y === fy)) {
+            return; // すでに正面に敵がいる
+        }
+        const adj = m.monsters.find(e =>
+            e.hp > 0 && e.hostile &&
+            Math.abs(e.x - r.px) <= 1 && Math.abs(e.y - r.py) <= 1 &&
+            this.canStepDiag(r.px, r.py, Math.sign(e.x - r.px), Math.sign(e.y - r.py))
+        );
         if (adj) {
             r.dir = { dx: Math.sign(adj.x - r.px), dy: Math.sign(adj.y - r.py) };
         }
     },
 
+    // BFS最短経路探索（タップ／クリック自動歩行用）
+    findPath(tx, ty) {
+        const r = this.run, m = r.mapData;
+        if (!this.inBounds(tx, ty) || m.grid[ty][tx] === 0 || !r.revealed[ty][tx]) return null;
+
+        const key = (x, y) => y * MapGen.width + x;
+        const startK = key(r.px, r.py), goalK = key(tx, ty);
+        if (startK === goalK) return [];
+
+        const prev = new Int32Array(MapGen.width * MapGen.height).fill(-1);
+        const vis = new Uint8Array(MapGen.width * MapGen.height);
+        const q = [startK];
+        vis[startK] = 1;
+        let head = 0;
+
+        // 4方向を優先しつつ8方向も探索（見やすい自然なルート）
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+
+        while (head < q.length) {
+            const cur = q[head++];
+            if (cur === goalK) break;
+            const cx = cur % MapGen.width, cy = Math.floor(cur / MapGen.width);
+
+            for (const [dx, dy] of dirs) {
+                const nx = cx + dx, ny = cy + dy;
+                if (!this.inBounds(nx, ny)) continue;
+                const nk = key(nx, ny);
+                if (vis[nk]) continue;
+                if (m.grid[ny][nx] === 0 || !r.revealed[ny][nx]) continue;
+                if (!this.canStepDiag(cx, cy, dx, dy)) continue;
+
+                // 目的地以外の「視界内の敵」や「既知の敵罠」は避けて通る
+                if (nk !== goalK) {
+                    if (m.monsters.some(e => e.hp > 0 && e.x === nx && e.y === ny && r.visible[ny][nx])) continue;
+                    if (m.traps.some(t => t.x === nx && t.y === ny && t.visible && !t.friendly)) continue;
+                }
+                vis[nk] = 1;
+                prev[nk] = cur;
+                q.push(nk);
+            }
+        }
+
+        if (!vis[goalK]) return null;
+        const path = [];
+        let c = goalK;
+        while (c !== startK) {
+            path.push({ x: c % MapGen.width, y: Math.floor(c / MapGen.width) });
+            c = prev[c];
+        }
+        path.reverse();
+        return path;
+    },
+
+    // マップのマスをクリック／タップしたときの超快適スマート移動！
+    walkToTile(tx, ty, forceDash = false) {
+        if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
+        const r = this.run, m = r.mapData;
+
+        // 足元タップ：階段・罠抜・アイテム拾い
+        if (tx === r.px && ty === r.py) {
+            this.playerFootAction();
+            return;
+        }
+
+        const rawDx = Math.sign(tx - r.px);
+        const rawDy = Math.sign(ty - r.py);
+        const cheb = Math.max(Math.abs(tx - r.px), Math.abs(ty - r.py));
+
+        // 隣接1マスかつ直接進める（角越しでない）なら即1歩移動／攻撃！
+        if (cheb === 1 && this.canStepDiag(r.px, r.py, rawDx, rawDy)) {
+            this.inputDir(rawDx, rawDy, forceDash);
+            return;
+        }
+
+        // 離れた探索済み床マスなら BFS 最短経路でトコトコ自動歩行！
+        const path = this.findPath(tx, ty);
+        if (path && path.length > 0 && r.confused <= 0) {
+            // 歩行開始時点で視界内にいる敵IDを記録（新規に敵が見えたら即停止するため）
+            const initSeenIds = new Set(
+                m.monsters.filter(e => e.hp > 0 && e.hostile && r.visible[e.y][e.x]).map(e => e.id)
+            );
+            const targetMob = m.monsters.find(e => e.hp > 0 && e.x === tx && e.y === ty && r.visible[ty][tx]);
+
+            this.autoPath = path;
+            this.autoTarget = { x: tx, y: ty };
+            DungeonCanvas.render();
+
+            const stepAuto = () => {
+                if (!this.inDungeon || !this.run || this.run.dead || this.autoPath.length === 0) {
+                    this.cancelAuto();
+                    DungeonCanvas.render();
+                    return;
+                }
+                const next = this.autoPath.shift();
+                const dx = next.x - this.run.px;
+                const dy = next.y - this.run.py;
+                if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (dx === 0 && dy === 0)) {
+                    this.cancelAuto();
+                    DungeonCanvas.render();
+                    return;
+                }
+
+                const prevFloor = this.run.floor;
+                const prevHp = this.run.hp;
+                const prevThief = this.run.thiefMode;
+                const movedOrActed = this.playerMove(dx, dy, true);
+
+                if (!movedOrActed || !this.run || this.run.dead || this.run.floor !== prevFloor) {
+                    this.cancelAuto();
+                    DungeonCanvas.render();
+                    return;
+                }
+                // 敵への攻撃、被弾、混乱、泥棒発動、階段到着で即停止！
+                if (this.run.hp < prevHp || this.run.confused > 0 || (!prevThief && this.run.thiefMode)) {
+                    this.cancelAuto();
+                    DungeonCanvas.render();
+                    return;
+                }
+                if (this.run.mapData.grid[this.run.py][this.run.px] === 3 && this.autoPath.length === 0) {
+                    this.cancelAuto();
+                    DungeonCanvas.render();
+                    return;
+                }
+                // 新たな敵が視界に入ったら即安全停止！（狙っていた敵本人のみ例外）
+                const dangerMob = this.run.mapData.monsters.find(e =>
+                    e.hp > 0 && e.hostile && this.run.visible[e.y][e.x] &&
+                    (!initSeenIds.has(e.id) || (Math.abs(e.x - this.run.px) <= 1 && Math.abs(e.y - this.run.py) <= 1 && (!targetMob || e.id !== targetMob.id)))
+                );
+                if (dangerMob) {
+                    this.cancelAuto();
+                    DungeonCanvas.render();
+                    return;
+                }
+            };
+
+            // 最初の1歩は即実行（レスポンス最速！）
+            stepAuto();
+            if (this.autoPath.length > 0) {
+                this.autoTimer = setInterval(stepAuto, 72);
+            }
+            return;
+        }
+
+        // フォールバック：壁や未踏エリアをクリックした場合でも、クリック方向へ進める軸へ1歩スライド！
+        const adx = Math.abs(tx - r.px), ady = Math.abs(ty - r.py);
+        const candidates = [];
+        if (rawDx !== 0 && rawDy !== 0) {
+            if (this.canStepDiag(r.px, r.py, rawDx, rawDy)) candidates.push([rawDx, rawDy]);
+            if (adx >= ady) { candidates.push([rawDx, 0], [0, rawDy]); }
+            else { candidates.push([0, rawDy], [rawDx, 0]); }
+        } else {
+            candidates.push([rawDx, rawDy]);
+        }
+        for (const [cdx, cdy] of candidates) {
+            if (cdx === 0 && cdy === 0) continue;
+            const nx = r.px + cdx, ny = r.py + cdy;
+            if (this.inBounds(nx, ny) && m.grid[ny][nx] !== 0 && this.canStepDiag(r.px, r.py, cdx, cdy)) {
+                this.inputDir(cdx, cdy, forceDash);
+                return;
+            }
+        }
+        SFX.bump();
+    },
+
+    // 💤 HP全快まで安全足踏み回復！
+    restUntilHealed() {
+        if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
+        const r = this.run, m = r.mapData;
+        if (r.hp >= r.maxHp) { UI.toast("✨ HPはすでに全快だ！", "emerald"); return; }
+        if (r.belly <= 25) { SFX.alert(); UI.toast("🍙 満腹度が低いぞ！先におにぎりを食べよう", "amber"); return; }
+        if (m.monsters.some(e => e.hp > 0 && e.hostile && r.visible[e.y][e.x])) {
+            SFX.alert(); UI.toast("⚠️ 視界内に妖怪がいるので足踏み回復できない！", "rose"); return;
+        }
+
+        UI.toast("💤 安全にHP回復中…（敵が見えたら即停止）", "emerald");
+        this.autoTimer = setInterval(() => {
+            if (!this.inDungeon || !this.run || this.run.dead) { this.cancelAuto(); return; }
+            const cr = this.run, cm = cr.mapData;
+            if (cr.hp >= cr.maxHp || cr.belly <= 25 || cr.confused > 0 ||
+                cm.monsters.some(e => e.hp > 0 && e.hostile && cr.visible[e.y][e.x])) {
+                this.cancelAuto();
+                if (cr.hp >= cr.maxHp) UI.toast("✨ HPが全快した！", "emerald");
+                return;
+            }
+            const prevHp = cr.hp;
+            this.endPlayerTurn();
+            if (this.run && this.run.hp < prevHp) this.cancelAuto();
+        }, 45);
+    },
+
     inputDir(dx, dy, forceDash = false) {
+        this.cancelAuto();
         if (forceDash || this.dashMode) {
             this.dashMove(dx, dy);
-            if (this.dashMode) this.toggleDashMode(); // 1回ダッシュしたら自動でOFFに戻して誤暴発防止
+            if (this.dashMode) this.toggleDashMode();
         } else {
             this.playerMove(dx, dy);
         }
     },
 
+    // 通路L字カーブも自動で曲がるシレン流ダッシュ！
     dashMove(dx, dy) {
         if (!this.inDungeon || !this.run || this.run.dead) return;
         const r = this.run, m = r.mapData;
         if (r.confused > 0) { this.playerMove(dx, dy); return; }
 
-        for (let step = 0; step < 10; step++) {
+        let cdx = dx, cdy = dy;
+        for (let step = 0; step < 16; step++) {
             const prevHp = r.hp;
             const prevRoom = m.roomGrid[r.py][r.px];
-            const nx = r.px + dx, ny = r.py + dy;
-            if (nx < 0 || nx >= MapGen.width || ny < 0 || ny >= MapGen.height) break;
-            if (m.grid[ny][nx] === 0) break;
-            // 目の前に敵・店主がいたら手前でストップ（初手なら攻撃）
+            let nx = r.px + cdx, ny = r.py + cdy;
+
+            // 通路で突き当たったら、L字カーブ（来た方向以外に道が1本だけ）を自動追従！
+            if (step > 0 && prevRoom === -1 && (!this.inBounds(nx, ny) || m.grid[ny][nx] === 0)) {
+                const turns = [];
+                for (const [tx, ty] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+                    if (tx === -cdx && ty === -cdy) continue;
+                    const ax = r.px + tx, ay = r.py + ty;
+                    if (this.inBounds(ax, ay) && m.grid[ay][ax] !== 0) turns.push([tx, ty]);
+                }
+                if (turns.length === 1) {
+                    [cdx, cdy] = turns[0];
+                    nx = r.px + cdx; ny = r.py + cdy;
+                } else {
+                    break; // 分岐点または行き止まりで停止
+                }
+            }
+
+            if (!this.inBounds(nx, ny) || m.grid[ny][nx] === 0) break;
+            if (!this.canStepDiag(r.px, r.py, cdx, cdy)) break;
+
             if (m.monsters.some(e => e.x === nx && e.y === ny && e.hp > 0)) {
-                if (step === 0) this.playerMove(dx, dy);
+                if (step === 0) this.playerMove(cdx, cdy);
                 break;
             }
-            const moved = this.playerMove(dx, dy);
+            const moved = this.playerMove(cdx, cdy);
             if (!moved || r.dead || r.hp < prevHp) break;
-            // 視界内に敵がいたら即ストップ！
             if (m.monsters.some(e => e.hp > 0 && e.hostile && r.visible[e.y][e.x])) break;
-            // 階段・罠・部屋の出入りでストップ！
             if (m.grid[r.py][r.px] === 3) break;
             if (m.roomGrid[r.py][r.px] !== prevRoom) break;
             if (m.traps.some(t => t.x === r.px && t.y === r.py && t.visible)) break;
+            // 通路の分岐点でも自動停止
+            if (m.roomGrid[r.py][r.px] === -1) {
+                let openCount = 0;
+                for (const [tx, ty] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+                    const ax = r.px + tx, ay = r.py + ty;
+                    if (this.inBounds(ax, ay) && m.grid[ay][ax] !== 0) openCount++;
+                }
+                if (openCount >= 3) break;
+            }
         }
     },
 
@@ -600,6 +965,7 @@ const Engine = {
             }
             if (rm.isMonsterHouse && !m.mhTriggered) {
                 m.mhTriggered = true;
+                this.cancelAuto();
                 SFX.boss();
                 UI.showCutin("assets/img/mob_nekomata.jpg", "MONSTER HOUSE!!", "👹 モンスターハウスだ！！", "ちび妖怪と秘宝が部屋中にひしめいている！");
                 UI.log("🚨 モンスターハウスに踏み込んでしまった！！", "text-rose-400 font-black");
@@ -640,7 +1006,7 @@ const Engine = {
             atk = Math.floor(atk * (this.profile.onsenTrait && this.profile.onsenTrait.id === "curse_lover" ? 3.0 : 2.5));
         }
         if (this.profile.onsenTrait && this.profile.onsenTrait.id === "berserk_soul") atk = Math.floor(atk * 1.5);
-        if (this.run && this.run.mutation.id === "glass") atk *= 3;
+        if (this.run && this.run.mutation.id === "glass") atk = Math.floor(atk * 2.5);
         return atk;
     },
     getPlayerDef() {
@@ -649,8 +1015,9 @@ const Engine = {
     },
 
     /* ---------------- 移動・攻撃・掴み投げ・足元 ---------------- */
-    playerMove(dx, dy) {
+    playerMove(dx, dy, fromAuto = false) {
         if (!this.inDungeon || !this.run || this.run.dead) return false;
+        if (!fromAuto) this.cancelAuto();
         const r = this.run, m = r.mapData;
 
         if (r.confused > 0) {
@@ -660,101 +1027,99 @@ const Engine = {
         }
         r.dir = { dx, dy };
 
-        const stepOnce = (cdx, cdy) => {
-            const nx = r.px + cdx, ny = r.py + cdy;
-            if (nx < 0 || nx >= MapGen.width || ny < 0 || ny >= MapGen.height) return "wall";
-            if (m.grid[ny][nx] === 0) return "wall";
+        const nx = r.px + dx, ny = r.py + dy;
+        if (!this.inBounds(nx, ny) || m.grid[ny][nx] === 0 || !this.canStepDiag(r.px, r.py, dx, dy)) {
+            SFX.bump();
+            UI.refreshDungeonHUD();
+            DungeonCanvas.render();
+            return false;
+        }
 
-            const mob = m.monsters.find(e => e.x === nx && e.y === ny && e.hp > 0);
-            if (mob) {
-                if (mob.isShopkeeper && !mob.hostile) { this.interactShopkeeper(mob); return "interact"; }
-                this.attackDirection(cdx, cdy);
-                return "attack";
+        const mob = m.monsters.find(e => e.x === nx && e.y === ny && e.hp > 0);
+        if (mob) {
+            if (mob.isShopkeeper && !mob.hostile) {
+                this.interactShopkeeper(mob);
+                UI.refreshDungeonHUD();
+                DungeonCanvas.render();
+                return false;
             }
+            this.attackDirection(dx, dy);
+            this.endPlayerTurn();
+            return false; // 攻撃時は自動歩行を止めるためfalse返し
+        }
 
-            const prevRoom = m.roomGrid[r.py][r.px];
-            r.px = nx; r.py = ny;
-            const nextRoom = m.roomGrid[r.py][r.px];
+        const prevRoom = m.roomGrid[r.py][r.px];
+        r.px = nx; r.py = ny;
+        const nextRoom = m.roomGrid[r.py][r.px];
 
-            if (this.profile.onsenTrait && this.profile.onsenTrait.id === "bomb_walker" && Math.random() < 0.12) {
-                if (!m.traps.some(t => t.x === r.px && t.y === r.py)) {
-                    m.traps.push({ id: Math.random().toString(36).slice(2,8), x: r.px, y: r.py, type: "mine", name: "自家製地雷", visible: true, friendly: true });
-                    UI.log("💣 歩く火薬庫：足元に自家製地雷を産み落とした！", "text-amber-300");
-                }
-            }
-
-            if (prevRoom === m.shopRoomId && nextRoom !== m.shopRoomId && r.debt > 0 && !r.thiefMode) {
-                this.triggerThiefMode();
-            }
-
-            const cIdx = m.chests.findIndex(c => c.x === r.px && c.y === r.py);
-            if (cIdx !== -1) {
-                const ch = m.chests.splice(cIdx, 1)[0];
-                const g = ch.gold * (this.profile.onsenTrait && this.profile.onsenTrait.id === "gold_blood" ? 2 : 1);
-                this.profile.gold += g;
-                SFX.coin();
-                this.spawnFloat(r.px, r.py, `+${g}両`, "#fde047");
-                UI.log(`💰 千両箱から ${g}両 を手に入れた！`, "text-yellow-300 font-bold");
-            }
-
-            const iIdx = m.groundItems.findIndex(g => g.x === r.px && g.y === r.py);
-            if (iIdx !== -1) {
-                const gi = m.groundItems[iIdx];
-                if (this.profile.inventory.length < 20) {
-                    m.groundItems.splice(iIdx, 1);
-                    if (gi.item.forSale) {
-                        r.debt += gi.item.salePrice;
-                        UI.log(`🛒 商品【${this.getItemDisplayName(gi.item)}】(${gi.item.salePrice}両) を手に取った！`, "text-amber-300");
-                    } else {
-                        UI.log(`🎒 【${this.getItemDisplayName(gi.item)}】を拾った！`, "text-cyan-300");
-                    }
-                    this.profile.inventory.push(gi.item);
-                    SFX.pickup();
-                } else {
-                    UI.log(`⚠️ 持ち物が満杯で【${this.getItemDisplayName(gi.item)}】の上に乗った。`, "text-amber-400");
-                }
-            }
-
-            const trap = m.traps.find(t => t.x === r.px && t.y === r.py && !t.friendly);
-            if (trap) { trap.visible = true; this.triggerTrapOnPlayer(trap); }
-
-            if (m.grid[r.py][r.px] === 3) {
-                UI.log("🌀 足元に次の階層への階段がある！", "text-cyan-300 font-black");
-            }
-            return "moved";
-        };
-
-        const res = stepOnce(dx, dy);
-        if (res === "wall") { SFX.bump(); UI.refreshDungeonHUD(); DungeonCanvas.render(); return false; }
-
-        if (res === "moved" && r.mutation.id === "ice") {
-            let slides = 0;
-            while (slides++ < 12 && !r.dead) {
-                const nx = r.px + dx, ny = r.py + dy;
-                if (m.grid[ny][nx] === 0 || m.monsters.some(e => e.x === nx && e.y === ny && e.hp > 0)) break;
-                if (m.grid[r.py][r.px] === 3) break;
-                if (stepOnce(dx, dy) !== "moved") break;
+        if (this.profile.onsenTrait && this.profile.onsenTrait.id === "bomb_walker" && Math.random() < 0.12) {
+            if (m.grid[r.py][r.px] !== 3 && m.grid[r.py][r.px] !== 4 && !m.traps.some(t => t.x === r.px && t.y === r.py)) {
+                m.traps.push({ id: Math.random().toString(36).slice(2,8), x: r.px, y: r.py, type: "mine", name: "自家製地雷", visible: true, friendly: true });
+                UI.log("💣 歩く火薬庫：足元に自家製地雷を産み落とした！", "text-amber-300");
             }
         }
 
-        if (res === "moved") SFX.step();
+        if (prevRoom === m.shopRoomId && nextRoom !== m.shopRoomId && r.debt > 0 && !r.thiefMode) {
+            this.triggerThiefMode();
+        }
+
+        const cIdx = m.chests.findIndex(c => c.x === r.px && c.y === r.py);
+        if (cIdx !== -1) {
+            const ch = m.chests.splice(cIdx, 1)[0];
+            const g = ch.gold * (this.profile.onsenTrait && this.profile.onsenTrait.id === "gold_blood" ? 2 : 1);
+            this.profile.gold += g;
+            SFX.coin();
+            this.spawnFloat(r.px, r.py, `+${g}両`, "#fde047");
+            UI.log(`💰 千両箱から ${g}両 を手に入れた！`, "text-yellow-300 font-bold");
+        }
+
+        const iIdx = m.groundItems.findIndex(g => g.x === r.px && g.y === r.py);
+        if (iIdx !== -1) {
+            const gi = m.groundItems[iIdx];
+            if (this.profile.inventory.length < 20) {
+                m.groundItems.splice(iIdx, 1);
+                if (gi.item.forSale) {
+                    r.debt += gi.item.salePrice;
+                    UI.log(`🛒 商品【${this.getItemDisplayName(gi.item)}】(${gi.item.salePrice}両) を手に取った！`, "text-amber-300");
+                } else {
+                    UI.log(`🎒 【${this.getItemDisplayName(gi.item)}】を拾った！`, "text-cyan-300");
+                }
+                this.profile.inventory.push(gi.item);
+                SFX.pickup();
+            } else {
+                UI.log(`⚠️ 持ち物が満杯で【${this.getItemDisplayName(gi.item)}】の上に乗った。`, "text-amber-400");
+            }
+        }
+
+        const trap = m.traps.find(t => t.x === r.px && t.y === r.py && !t.friendly);
+        if (trap) {
+            trap.visible = true;
+            this.cancelAuto();
+            this.triggerTrapOnPlayer(trap);
+        }
+
+        if (m.grid[r.py][r.px] === 3) {
+            UI.log("🌀 足元に次の階層への階段がある！", "text-cyan-300 font-black");
+        }
+
+        SFX.step();
         this.updateVision();
-        this.autoFaceNearestEnemy();
-        if (res !== "interact") this.endPlayerTurn();
-        else { UI.refreshDungeonHUD(); DungeonCanvas.render(); }
-        return res === "moved";
+        this.endPlayerTurn();
+        return true;
     },
 
     playerWait() {
         if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
         this.endPlayerTurn();
     },
 
     playerActionFront() {
         if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
         const r = this.run, m = r.mapData;
         if (m.grid[r.py][r.px] === 3) { this.descendStairs(); return; }
-        this.autoFaceNearestEnemy();
+        this.autoAimForCombat();
         const tx = r.px + r.dir.dx, ty = r.py + r.dir.dy;
         const mob = m.monsters.find(e => e.x === tx && e.y === ty && e.hp > 0);
         if (mob && mob.isShopkeeper && !mob.hostile) { this.interactShopkeeper(mob); return; }
@@ -764,6 +1129,7 @@ const Engine = {
 
     playerFootAction() {
         if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
         const r = this.run, m = r.mapData;
         if (m.grid[r.py][r.px] === 3) { this.descendStairs(); return; }
         const tIdx = m.traps.findIndex(t => t.x === r.px && t.y === r.py && t.visible);
@@ -778,7 +1144,7 @@ const Engine = {
         }
         const iIdx = m.groundItems.findIndex(g => g.x === r.px && g.y === r.py);
         if (iIdx !== -1) {
-            if (this.profile.inventory.length >= 20) { UI.toast("⚠️ 持ち物が満杯だ！", "rose"); return; }
+            if (this.profile.inventory.length >= 20) { UI.toast("⚠️ 持ち物が満杯だ！持ち物画面から「🔄交換」しよう", "amber"); return; }
             const gi = m.groundItems.splice(iIdx, 1)[0];
             this.profile.inventory.push(gi.item);
             SFX.pickup();
@@ -791,10 +1157,12 @@ const Engine = {
 
     playerGrabThrow() {
         if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
         const r = this.run, m = r.mapData;
-        let target = m.monsters.find(e => e.x === r.px + r.dir.dx && e.y === r.py + r.dir.dy && e.hp > 0);
+        this.autoAimForCombat();
+        let target = m.monsters.find(e => e.x === r.px + r.dir.dx && e.y === r.py + r.dir.dy && e.hp > 0 && this.canStepDiag(r.px, r.py, r.dir.dx, r.dir.dy));
         if (!target) {
-            target = m.monsters.find(e => e.hp > 0 && Math.abs(e.x - r.px) <= 1 && Math.abs(e.y - r.py) <= 1);
+            target = m.monsters.find(e => e.hp > 0 && Math.abs(e.x - r.px) <= 1 && Math.abs(e.y - r.py) <= 1 && this.canStepDiag(r.px, r.py, Math.sign(e.x - r.px), Math.sign(e.y - r.py)));
             if (target) r.dir = { dx: Math.sign(target.x - r.px), dy: Math.sign(target.y - r.py) };
         }
         if (!target) {
@@ -808,7 +1176,7 @@ const Engine = {
         let cx = target.x, cy = target.y, collidedMob = null;
         for (let step = 0; step < 7; step++) {
             const nx = cx + dx, ny = cy + dy;
-            if (nx < 0 || nx >= MapGen.width || ny < 0 || ny >= MapGen.height || m.grid[ny][nx] === 0) break;
+            if (!this.inBounds(nx, ny) || m.grid[ny][nx] === 0 || !this.canStepDiag(cx, cy, dx, dy)) break;
             const other = m.monsters.find(e => e.id !== target.id && e.x === nx && e.y === ny && e.hp > 0);
             if (other) { collidedMob = other; break; }
             cx = nx; cy = ny;
@@ -841,7 +1209,9 @@ const Engine = {
         }
 
         for (const [ax, ay] of dirs) {
+            if (!this.canStepDiag(r.px, r.py, ax, ay)) continue;
             const tx = r.px + ax, ty = r.py + ay;
+            if (!this.inBounds(tx, ty)) continue;
             r.effects.push({ kind: "slash", x: tx, y: ty, life: 0.22, maxLife: 0.22, color: this.isCurseAwakened() ? "#c084fc" : "#fbbf24" });
             const mob = m.monsters.find(e => e.x === tx && e.y === ty && e.hp > 0);
             if (mob && !targets.includes(mob)) targets.push(mob);
@@ -899,9 +1269,9 @@ const Engine = {
 
             if (mob.isBoss) {
                 UI.log("🏆 深層ボス・雷神ちゃんを撃破！豪華な妖刀をドロップ！", "text-amber-300 font-black");
-                m.groundItems.push({ x: mob.x, y: mob.y, item: makeItemInstance("katana_chaos", 3, ["tri"], false) });
+                this.dropItemNear(mob.x, mob.y, makeItemInstance("katana_chaos", 3, ["tri"], false));
             } else if (Math.random() < 0.24) {
-                m.groundItems.push({ x: mob.x, y: mob.y, item: this.rollRandomItem(r.floor, false) });
+                this.dropItemNear(mob.x, mob.y, this.rollRandomItem(r.floor, false));
             }
 
             while (r.exp >= r.nextExp) {
@@ -950,13 +1320,15 @@ const Engine = {
 
     warpPlayerRandom() {
         const r = this.run, m = r.mapData;
-        const rm = m.rooms[Math.floor(Math.random() * m.rooms.length)];
-        for (let k = 0; k < 20; k++) {
+        this.cancelAuto();
+        for (let k = 0; k < 30; k++) {
+            const rm = m.rooms[Math.floor(Math.random() * m.rooms.length)];
             const nx = rm.x + Math.floor(Math.random() * rm.w);
             const ny = rm.y + Math.floor(Math.random() * rm.h);
-            if (!m.monsters.some(e => e.x === nx && e.y === ny)) {
+            if (!m.monsters.some(e => e.x === nx && e.y === ny && e.hp > 0)) {
                 r.px = nx; r.py = ny; SFX.buff();
                 UI.log("✨ 異界の空間が歪み、別の部屋へワープした！", "text-cyan-300 font-bold");
+                this.checkShopThiefExit();
                 this.updateVision();
                 return;
             }
@@ -981,10 +1353,12 @@ const Engine = {
         UI.log(`🪙 店主に ${r.debt}両 を支払った！「毎度ありぃ！」`, "text-emerald-300 font-bold");
         r.debt = 0; SFX.coin();
         UI.refreshDungeonHUD();
+        this.saveRunState();
     },
 
     triggerThiefMode() {
         const r = this.run, m = r.mapData;
+        this.cancelAuto();
         r.thiefMode = true; r.debt = 0;
         this.profile.inventory.forEach(it => { it.forSale = false; });
         SFX.boss();
@@ -993,14 +1367,14 @@ const Engine = {
         m.monsters.forEach(mob => { if (mob.isShopkeeper) mob.hostile = true; });
     },
 
-    /* ---------------- 道具使用・装備・投擲・置く・壺合成 ---------------- */
+    /* ---------------- 道具使用・装備・投擲・置く・交換・壺合成 ---------------- */
     useInventoryItem(uid, action) {
+        this.cancelAuto();
         const p = this.profile;
         const idx = p.inventory.findIndex(x => x.uid === uid);
         if (idx === -1) return;
         const item = p.inventory[idx];
 
-        // 拠点からでも装備変更だけできるように対応！
         if (action === "equip") {
             if (item.cat === "weapon") {
                 const cur = this.getEquippedWeapon();
@@ -1038,9 +1412,36 @@ const Engine = {
             if (p.shieldUid === uid) p.shieldUid = null;
             p.inventory.splice(idx, 1);
             this.autoRefillQuickSlot(item);
-            m.groundItems.push({ x: r.px, y: r.py, item });
+            if (item.forSale && m.grid[r.py][r.px] === 4 && !r.thiefMode) {
+                r.debt = Math.max(0, r.debt - (item.salePrice || 0));
+                UI.log(`🛒 商品【${this.getItemDisplayName(item)}】を棚へ返却した（未払残: ${r.debt}両）。`, "text-emerald-300");
+            } else {
+                UI.log(`👣 【${this.getItemDisplayName(item)}】を足元に置いた。`);
+            }
+            this.dropItemNear(r.px, r.py, item);
             SFX.step();
-            UI.log(`👣 【${this.getItemDisplayName(item)}】を足元に置いた。`);
+            UI.toggleModal("inventory-modal", false);
+            this.endPlayerTurn();
+            return;
+        }
+
+        if (action === "swap_floor") {
+            const gIdx = m.groundItems.findIndex(g => g.x === r.px && g.y === r.py);
+            if (gIdx === -1) { UI.toast("👣 足元に交換できるアイテムがないぞ！", "amber"); return; }
+            if (item.cursed && (p.weaponUid === uid || p.shieldUid === uid)) { SFX.alert(); UI.toast("🔥 呪われていて交換できない！", "rose"); return; }
+            if (p.weaponUid === uid) p.weaponUid = null;
+            if (p.shieldUid === uid) p.shieldUid = null;
+            const groundItem = m.groundItems.splice(gIdx, 1)[0].item;
+            p.inventory.splice(idx, 1);
+            this.autoRefillQuickSlot(item);
+            if (item.forSale && m.grid[r.py][r.px] === 4 && !r.thiefMode) {
+                r.debt = Math.max(0, r.debt - (item.salePrice || 0));
+            }
+            m.groundItems.push({ x: r.px, y: r.py, item });
+            if (groundItem.forSale) r.debt += (groundItem.salePrice || 0);
+            p.inventory.push(groundItem);
+            SFX.pickup();
+            UI.log(`🔄 【${this.getItemDisplayName(item)}】を置き、【${this.getItemDisplayName(groundItem)}】と交換した！`, "text-cyan-300 font-bold");
             UI.toggleModal("inventory-modal", false);
             this.endPlayerTurn();
             return;
@@ -1053,7 +1454,7 @@ const Engine = {
             p.inventory.splice(idx, 1);
             this.autoRefillQuickSlot(item);
             UI.toggleModal("inventory-modal", false);
-            this.autoFaceNearestEnemy();
+            this.autoAimForCombat();
             this.throwItemInDir(item, r.dir.dx, r.dir.dy);
             this.endPlayerTurn();
             return;
@@ -1095,7 +1496,7 @@ const Engine = {
             } else if (item.cat === "staff") {
                 if (item.charges <= 0) { UI.toast("🪄 回数が0だ！敵に投げつけよう！", "amber"); return; }
                 item.charges--;
-                this.autoFaceNearestEnemy();
+                this.autoAimForCombat();
                 this.fireStaffBeam(item);
             }
             UI.toggleModal("inventory-modal", false);
@@ -1118,7 +1519,7 @@ const Engine = {
                 r.confused = 5;
                 UI.log(`🌿 【${item.name}】は狂乱キノコだった！5T混乱！`, "text-purple-300");
             } else if (item.effect === "fire") {
-                this.autoFaceNearestEnemy();
+                this.autoAimForCombat();
                 this.fireLineAttack(r.dir.dx, r.dir.dy, 75, "#f97316", "🔥 火龍の息吹");
             } else if (item.effect === "warp") {
                 this.warpPlayerRandom();
@@ -1134,9 +1535,15 @@ const Engine = {
             } else if (item.effect === "fire") {
                 this.triggerExplosion(targetMob.x, targetMob.y, 75, false);
             } else if (item.effect === "warp") {
-                const rm = m.rooms[Math.floor(Math.random() * m.rooms.length)];
-                targetMob.x = rm.x + Math.floor(Math.random() * rm.w);
-                targetMob.y = rm.y + Math.floor(Math.random() * rm.h);
+                for (let tries = 0; tries < 30; tries++) {
+                    const rm = m.rooms[Math.floor(Math.random() * m.rooms.length)];
+                    const wx = rm.x + Math.floor(Math.random() * rm.w);
+                    const wy = rm.y + Math.floor(Math.random() * rm.h);
+                    if ((wx !== r.px || wy !== r.py) && !m.monsters.some(e => e.id !== targetMob.id && e.x === wx && e.y === wy && e.hp > 0)) {
+                        targetMob.x = wx; targetMob.y = wy;
+                        break;
+                    }
+                }
                 UI.log(`✨ ${targetMob.name} は彼方へワープした！`, "text-cyan-300");
             } else {
                 this.damageMonster(targetMob, 25, true);
@@ -1186,8 +1593,9 @@ const Engine = {
         SFX.boom();
         let cx = r.px, cy = r.py;
         for (let step = 0; step < 8; step++) {
-            cx += dx; cy += dy;
-            if (cx < 0 || cx >= MapGen.width || cy < 0 || cy >= MapGen.height || m.grid[cy][cx] === 0) break;
+            const nx = cx + dx, ny = cy + dy;
+            if (!this.inBounds(nx, ny) || m.grid[ny][nx] === 0 || !this.canStepDiag(cx, cy, dx, dy)) break;
+            cx = nx; cy = ny;
             r.effects.push({ kind: "slash", x: cx, y: cy, life: 0.25, maxLife: 0.25, color });
             const mob = m.monsters.find(e => e.x === cx && e.y === cy && e.hp > 0);
             if (mob) {
@@ -1205,8 +1613,9 @@ const Engine = {
         SFX.buff();
         let cx = r.px, cy = r.py;
         for (let step = 0; step < 9; step++) {
-            cx += dx; cy += dy;
-            if (cx < 0 || cx >= MapGen.width || cy < 0 || cy >= MapGen.height || m.grid[cy][cx] === 0) break;
+            const nx = cx + dx, ny = cy + dy;
+            if (!this.inBounds(nx, ny) || m.grid[ny][nx] === 0 || !this.canStepDiag(cx, cy, dx, dy)) break;
+            cx = nx; cy = ny;
             r.effects.push({ kind: "slash", x: cx, y: cy, life: 0.22, maxLife: 0.22, color: "#a855f7" });
             const mob = m.monsters.find(e => e.x === cx && e.y === cy && e.hp > 0);
             if (mob) {
@@ -1214,14 +1623,15 @@ const Engine = {
                     const ox = r.px, oy = r.py;
                     r.px = mob.x; r.py = mob.y; mob.x = ox; mob.y = oy;
                     UI.log(`🪄 場所替え！${mob.name} と位置を入れ替えた！`, "text-cyan-300 font-bold");
+                    this.checkShopThiefExit();
                     this.updateVision();
                 } else if (item.effect === "knock") {
                     if (mob.isShopkeeper) this.triggerThiefMode();
                     let bx = mob.x, by = mob.y;
                     for (let k = 0; k < 6; k++) {
-                        const nx = bx + dx, ny = by + dy;
-                        if (m.grid[ny][nx] === 0 || m.monsters.some(e => e.x === nx && e.y === ny)) break;
-                        bx = nx; by = ny;
+                        const kx = bx + dx, ky = by + dy;
+                        if (!this.inBounds(kx, ky) || m.grid[ky][kx] === 0 || !this.canStepDiag(bx, by, dx, dy) || (kx === r.px && ky === r.py) || m.monsters.some(e => e.id !== mob.id && e.x === kx && e.y === ky && e.hp > 0)) break;
+                        bx = kx; by = ky;
                     }
                     mob.x = bx; mob.y = by;
                     UI.log(`🪄 ${mob.name} を吹き飛ばした！`, "text-amber-300 font-bold");
@@ -1243,7 +1653,7 @@ const Engine = {
         let cx = r.px, cy = r.py, hitMob = null;
         for (let step = 0; step < 8; step++) {
             const nx = cx + dx, ny = cy + dy;
-            if (nx < 0 || nx >= MapGen.width || ny < 0 || ny >= MapGen.height || m.grid[ny][nx] === 0) break;
+            if (!this.inBounds(nx, ny) || m.grid[ny][nx] === 0 || !this.canStepDiag(cx, cy, dx, dy)) break;
             r.effects.push({ kind: "slash", x: nx, y: ny, life: 0.18, maxLife: 0.18, color: "#fde047" });
             const mob = m.monsters.find(e => e.x === nx && e.y === ny && e.hp > 0);
             if (mob) { hitMob = mob; cx = nx; cy = ny; break; }
@@ -1268,7 +1678,7 @@ const Engine = {
                 this.damageMonster(hitMob, dmg, true);
             }
         } else {
-            m.groundItems.push({ x: cx, y: cy, item });
+            this.dropItemNear(cx, cy, item);
             SFX.step();
             UI.log(`投げた【${this.getItemDisplayName(item)}】が床に落ちた。`);
         }
@@ -1281,6 +1691,7 @@ const Engine = {
         if (!base || !mat) return;
         base.plus += (mat.plus || 0) + 1;
         base.seals = Array.from(new Set([...(base.seals || []), ...(mat.seals || [])]));
+        if (mat.cursed) base.cursed = true;
         if (p.weaponUid === mat.uid) p.weaponUid = base.uid;
         if (p.shieldUid === mat.uid) p.shieldUid = base.uid;
         p.inventory = p.inventory.filter(x => x.uid !== matUid && x.uid !== potUid);
@@ -1293,9 +1704,11 @@ const Engine = {
 
     descendStairs() {
         if (!this.inDungeon || !this.run || this.run.dead) return;
+        this.cancelAuto();
         const r = this.run;
         if (r.mapData.grid[r.py][r.px] !== 3) return;
         if (r.thiefMode) UI.toast("🏆 泥棒大成功！！盗んだ品は全部タダだぜ！！", "amber");
+        this.profile.inventory.forEach(it => { it.forSale = false; });
         this.setupFloor(r.floor + 1);
     },
 
@@ -1335,9 +1748,13 @@ const Engine = {
 
         for (const mob of [...m.monsters]) {
             if (mob.hp <= 0 || !mob.hostile) continue;
+            if (r.mutation.id === "blizzard" && Math.random() < 0.25) {
+                mob.stunned = Math.max(mob.stunned, 1);
+                if (r.visible[mob.y][mob.x]) this.spawnFloat(mob.x, mob.y, "❄️凍結!", "#38bdf8");
+            }
             if (mob.stunned > 0) { mob.stunned--; continue; }
             if (mob.slowed > 0) { mob.slowed--; if (r.turns % 2 === 0) continue; }
-            const actions = Math.max(1, mob.speed + hasteBonus - (playerFast ? 1 : 0));
+            const actions = Math.min(2, Math.max(1, mob.speed + hasteBonus - (playerFast ? 1 : 0)));
             for (let a = 0; a < actions; a++) {
                 if (r.dead || mob.hp <= 0) break;
                 this.stepMonsterAI(mob);
@@ -1362,7 +1779,7 @@ const Engine = {
         }
 
         this.updateVision();
-        this.autoFaceNearestEnemy();
+        this.saveRunState();
         UI.refreshDungeonHUD();
         DungeonCanvas.render();
     },
@@ -1376,19 +1793,22 @@ const Engine = {
             const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
             const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
             const nx = mob.x + dx, ny = mob.y + dy;
-            if (m.grid[ny] && m.grid[ny][nx] !== 0 && !m.monsters.some(e => e.x === nx && e.y === ny) && !(nx === r.px && ny === r.py)) {
+            if (this.inBounds(nx, ny) && m.grid[ny][nx] !== 0 && !m.monsters.some(e => e.x === nx && e.y === ny && e.hp > 0) && !(nx === r.px && ny === r.py)) {
                 mob.x = nx; mob.y = ny;
             }
             return;
         }
 
-        // 特殊遠隔技：提灯おばけの2マス火の玉 / 雷神ちゃんの2マス範囲落雷
+        // 特殊遠隔技：提灯おばけの2マス火の玉（間に壁がないときのみ！）
         if (mob.trick === "fire_spit" && dist === 2 && (mob.x === r.px || mob.y === r.py) && Math.random() < 0.45) {
-            r.effects.push({ kind: "slash", x: r.px, y: r.py, life: 0.25, maxLife: 0.25, color: "#f97316" });
-            const dmg = Math.max(2, Math.floor(mob.atk * 0.9 - this.getPlayerDef() * 0.3));
-            UI.log(`🏮 ${mob.name} が可愛い火の玉を吐いた！`, "text-orange-300");
-            this.damagePlayer(dmg, mob.name);
-            return;
+            const mx = (mob.x + r.px) >> 1, my = (mob.y + r.py) >> 1;
+            if (m.grid[my][mx] !== 0) {
+                r.effects.push({ kind: "slash", x: r.px, y: r.py, life: 0.25, maxLife: 0.25, color: "#f97316" });
+                const dmg = Math.max(2, Math.floor(mob.atk * 0.9 - this.getPlayerDef() * 0.3));
+                UI.log(`🏮 ${mob.name} が可愛い火の玉を吐いた！`, "text-orange-300");
+                this.damagePlayer(dmg, mob.name);
+                return;
+            }
         }
         if (mob.trick === "thunder_aoe" && dist <= 2 && Math.random() < 0.35) {
             r.effects.push({ kind: "boom", x: r.px, y: r.py, life: 0.3, maxLife: 0.3 });
@@ -1398,11 +1818,9 @@ const Engine = {
             return;
         }
 
-        if (dist <= 1) {
-            // 自動振り向き（攻撃された相手を向く）
-            if (this.autoFace) r.dir = { dx: Math.sign(mob.x - r.px), dy: Math.sign(mob.y - r.py) };
-
-            // 雪女ちゃんの「おにぎり凍結」特殊技！
+        // 近接攻撃（敵も角越し攻撃は禁止！公平性統一）
+        const canHitMelee = dist <= 1 && this.canStepDiag(mob.x, mob.y, r.px - mob.x, r.py - mob.y);
+        if (canHitMelee) {
             if (mob.trick === "freeze_food" && Math.random() < 0.28) {
                 const food = this.profile.inventory.find(it => it.cat === "food" && !it.frozen);
                 if (food) {
@@ -1416,7 +1834,21 @@ const Engine = {
                 }
             }
 
-            let raw = mob.atk * (r.mutation.id === "glass" ? 3 : 1);
+            if (mob.trick === "steal_gold" && this.profile.gold >= 10 && Math.random() < 0.25) {
+                const stolen = Math.min(15, this.profile.gold);
+                this.profile.gold -= stolen;
+                mob.gold += stolen;
+                UI.log(`🦝 ${mob.name} に ${stolen}両 をちょろまかされた！（倒せば取り返せる！）`, "text-amber-300");
+            }
+            if (mob.trick === "curse_hit" && Math.random() < 0.12) {
+                const eq = Math.random() < 0.5 ? this.getEquippedWeapon() : this.getEquippedShield();
+                if (eq && !eq.cursed) {
+                    eq.cursed = true;
+                    UI.log(`💀 ${mob.name} の怨念で【${eq.name}】が呪われた！🔥 呪怨覚醒（火力2.5倍＆瘴気）発動！`, "text-fuchsia-300 font-black");
+                }
+            }
+
+            let raw = mob.atk * (r.mutation.id === "glass" ? 1.6 : (r.mutation.id === "blizzard" ? 1.2 : 1));
             if (this.profile.onsenTrait && this.profile.onsenTrait.id === "berserk_soul") raw *= 1.25;
             const dmg = Math.max(1, Math.floor(raw - this.getPlayerDef() * 0.55));
             this.damagePlayer(dmg, mob.name);
@@ -1442,8 +1874,9 @@ const Engine = {
             for (const [mx, my] of candidates) {
                 if (mx === 0 && my === 0) continue;
                 const nx = mob.x + mx, ny = mob.y + my;
-                if (m.grid[ny] && m.grid[ny][nx] !== 0 &&
-                    !m.monsters.some(e => e.x === nx && e.y === ny) &&
+                if (this.inBounds(nx, ny) && m.grid[ny][nx] !== 0 &&
+                    this.canStepDiag(mob.x, mob.y, mx, my) &&
+                    !m.monsters.some(e => e.x === nx && e.y === ny && e.hp > 0) &&
                     !(nx === r.px && ny === r.py)) {
                     mob.x = nx; mob.y = ny;
                     const tr = m.traps.find(t => t.x === nx && t.y === ny && t.friendly);
@@ -1460,6 +1893,7 @@ const Engine = {
 
     damagePlayer(dmg, sourceName) {
         const r = this.run;
+        this.cancelAuto();
         r.hp = Math.max(0, r.hp - dmg);
         r.shake = 0.2;
         SFX.hurt();
@@ -1472,6 +1906,8 @@ const Engine = {
     },
 
     finishRun(survived, descText) {
+        this.cancelAuto();
+        this.clearRunState();
         const r = this.run, p = this.profile;
         if (!survived) {
             p.gold = Math.floor(p.gold * 0.5);

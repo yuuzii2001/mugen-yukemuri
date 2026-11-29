@@ -1,5 +1,5 @@
 /* =====================================================================
- * MUGEN YUKEMURI v3.0 - SDちびキャラ描画・4枠クイック・比較付き持ち物UI
+ * MUGEN YUKEMURI v3.2 - IME完全対応・長押し十字・経路可視化・快適UI
  * ===================================================================== */
 
 const SFX = {
@@ -47,7 +47,6 @@ const SFX = {
     boss() { this.tone(90, "sawtooth", 0.35, 0.15, 50); setTimeout(() => this.tone(130, "sawtooth", 0.3, 0.15, 65), 180); }
 };
 
-// 全24枚のCG画像プリローダー
 const Assets = {
     imgs: {},
     ready: {},
@@ -77,6 +76,7 @@ const Assets = {
 const UI = {
     invTab: "all",
     selectedInvUid: null,
+    dpadVisible: true,
 
     showScreen(name) {
         ["title-screen", "hub-screen", "dungeon-screen"].forEach(id => {
@@ -90,8 +90,23 @@ const UI = {
     toggleModal(id, show) {
         const el = document.getElementById(id);
         if (!el) return;
-        if (show) el.classList.remove("hidden");
-        else el.classList.add("hidden");
+        if (show) {
+            Engine.cancelAuto();
+            el.classList.remove("hidden");
+        } else {
+            el.classList.add("hidden");
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        }
+    },
+
+    toggleDpad() {
+        this.dpadVisible = !this.dpadVisible;
+        const el = document.getElementById("dpad-container");
+        if (el) el.classList.toggle("hidden", !this.dpadVisible);
+        const btn = document.getElementById("btn-toggle-dpad");
+        if (btn) btn.className = this.dpadVisible
+            ? "px-2 py-1 rounded-xl bg-slate-800 border border-amber-500/40 text-amber-200 text-[10px] font-black"
+            : "px-2 py-1 rounded-xl bg-slate-900 border border-slate-700 text-slate-500 text-[10px] font-black";
     },
 
     openPortrait(src, title) {
@@ -141,7 +156,7 @@ const UI = {
         el.className = `toast-msg px-4 py-2 rounded-xl border ${col} text-xs font-black shadow-2xl whitespace-nowrap`;
         el.innerText = msg;
         box.appendChild(el);
-        setTimeout(() => el.remove(), 2400);
+        setTimeout(() => el.remove(), 2300);
     },
 
     /* ---------------- 拠点画面 ---------------- */
@@ -159,6 +174,10 @@ const UI = {
         const s = Engine.getEquippedShield();
         document.getElementById("hub-eq-weapon").innerText = w ? `${Engine.getItemDisplayName(w, false)} ${Engine.getItemSealsText(w)}` : "素手";
         document.getElementById("hub-eq-shield").innerText = s ? `${Engine.getItemDisplayName(s, false)} ${Engine.getItemSealsText(s)}` : "なし";
+        const hwImg = document.getElementById("hub-eq-weapon-img");
+        const hsImg = document.getElementById("hub-eq-shield-img");
+        if (hwImg) { hwImg.src = `assets/img/${w ? w.img : "item_katana"}.jpg`; hwImg.style.opacity = w ? "1" : "0.35"; }
+        if (hsImg) { hsImg.src = `assets/img/${s ? s.img : "item_shield"}.jpg`; hsImg.style.opacity = s ? "1" : "0.35"; }
     },
 
     openOnsenModal() {
@@ -205,7 +224,7 @@ const UI = {
         document.getElementById("forge-selection-status").innerText = !base
             ? "① 強化したい【ベース装備】を1つ選んでくれ！"
             : (!mat ? `ベース：【${Engine.getItemDisplayName(base, false)}】➔ ② 溶かす【素材装備】を選べ！`
-                    : `🔥 【${Engine.getItemDisplayName(base, false)}】＋【${Engine.getItemDisplayName(mat, false)}】準備OK！`);
+                    : `🔥 【${Engine.getItemDisplayName(base, false)}】＋【${Engine.getItemDisplayName(mat, false)}】準備OK！${mat.cursed ? "（※呪いも移るぞ！）" : ""}`);
         document.getElementById("btn-do-synth").disabled = !(base && mat);
         document.getElementById("forge-equip-list").innerHTML = equips.length
             ? equips.map(it => {
@@ -216,7 +235,7 @@ const UI = {
                     <button onclick="Engine.selectForgeItem('${it.uid}')" class="w-full p-2.5 rounded-xl border ${border} flex items-center gap-3 text-left transition">
                         <img src="assets/img/${it.img}.jpg" class="w-10 h-10 rounded-lg object-cover border border-amber-500/40 shrink-0">
                         <div class="flex-1 min-w-0">
-                            <div class="text-xs font-black text-white truncate">${Engine.getItemDisplayName(it, false)}</div>
+                            <div class="text-xs font-black ${it.cursed ? "text-fuchsia-300" : "text-white"} truncate">${Engine.getItemDisplayName(it, false)}</div>
                             <div class="text-[10px] text-amber-300 truncate">印: ${Engine.getItemSealsText(it) || "なし"}</div>
                         </div>
                         <span class="text-[10px] font-black text-cyan-300 shrink-0">${tag}</span>
@@ -269,20 +288,19 @@ const UI = {
         if (p.onsenTrait) pills.push(`<span class="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-400/60 text-cyan-200 text-[9px]">♨️${p.onsenTrait.name}</span>`);
         document.getElementById("hud-status-pills").innerHTML = pills.join("");
 
-        // スマート足元ボタンの動的変化！
         const footBtn = document.getElementById("btn-smart-foot");
         const m = r.mapData;
         if (m && m.grid[r.py][r.px] === 3) {
-            footBtn.innerText = "🌀 階段を下りる";
+            footBtn.innerText = "🌀 階段";
             footBtn.className = "py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white font-black shadow-lg animate-pulse";
         } else if (m && m.traps.some(t => t.x === r.px && t.y === r.py && t.visible)) {
-            footBtn.innerText = "💥 罠を引っこ抜く";
+            footBtn.innerText = "💥 罠抜";
             footBtn.className = "py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-black font-black shadow-lg";
         } else if (m && m.groundItems.some(g => g.x === r.px && g.y === r.py)) {
-            footBtn.innerText = "🎒 足元を拾う";
+            footBtn.innerText = "🎒 拾う";
             footBtn.className = "py-2 rounded-xl bg-amber-500 text-black font-black shadow";
         } else {
-            footBtn.innerText = "👣 足元 (F)";
+            footBtn.innerText = "👣 足元";
             footBtn.className = "py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40";
         }
 
@@ -305,6 +323,10 @@ const UI = {
         document.getElementById("eq-shield").innerText = s ? Engine.getItemDisplayName(s, false) : "なし";
         document.getElementById("eq-shield-def").innerText = `防${Engine.getPlayerDef()}`;
         document.getElementById("eq-shield-seals").innerText = Engine.getItemSealsText(s);
+        const ewImg = document.getElementById("eq-weapon-img");
+        const esImg = document.getElementById("eq-shield-img");
+        if (ewImg) { ewImg.src = `assets/img/${w ? w.img : "item_katana"}.jpg`; ewImg.style.opacity = w ? "1" : "0.35"; }
+        if (esImg) { esImg.src = `assets/img/${s ? s.img : "item_shield"}.jpg`; esImg.style.opacity = s ? "1" : "0.35"; }
 
         this.renderQuickBar();
     },
@@ -318,7 +340,7 @@ const UI = {
             const item = uid ? p.inventory.find(x => x.uid === uid) : null;
             if (!item) {
                 return `
-                    <button onclick="UI.openInventoryModal()" class="p-1.5 rounded-xl bg-black/50 border border-dashed border-slate-700 hover:border-amber-400/60 flex flex-col items-center justify-center h-14 text-[9px] text-slate-500 transition">
+                    <button tabindex="-1" onclick="UI.openInventoryModal(); this.blur();" class="p-1.5 rounded-xl bg-black/50 border border-dashed border-slate-700 hover:border-amber-400/60 flex flex-col items-center justify-center h-14 text-[9px] text-slate-500 transition">
                         <span class="font-black text-slate-400">[${i + 1}]</span>
                         <span>空き枠</span>
                     </button>
@@ -327,7 +349,7 @@ const UI = {
             const label = Engine.isItemIdentified(item) ? item.name.slice(0, 5) : "未識別";
             const badge = item.charges !== undefined ? `[${item.charges}]` : (item.cat === "mine" || item.frozen ? "投" : "");
             return `
-                <button onclick="Engine.triggerQuickSlot(${i})" class="relative p-1 rounded-xl bg-[#191229] hover:bg-[#271b40] border border-cyan-500/45 hover:border-amber-400 flex flex-col items-center justify-center h-14 transition active:scale-95">
+                <button tabindex="-1" onclick="Engine.triggerQuickSlot(${i}); this.blur();" class="relative p-1 rounded-xl bg-[#191229] hover:bg-[#271b40] border border-cyan-500/45 hover:border-amber-400 flex flex-col items-center justify-center h-14 transition active:scale-95">
                     <span class="absolute top-0.5 left-1 text-[9px] font-black text-amber-300">${i + 1}</span>
                     ${badge ? `<span class="absolute top-0.5 right-1 text-[8px] font-black text-cyan-300">${badge}</span>` : ""}
                     <img src="assets/img/${item.img}.jpg" class="w-7 h-7 rounded-md object-cover border border-white/20">
@@ -405,7 +427,6 @@ const UI = {
             }).join("");
         }
 
-        // 詳細＆装備比較パネル描画
         const detail = document.getElementById("inv-detail-panel");
         const sel = p.inventory.find(x => x.uid === this.selectedInvUid);
         if (!sel) {
@@ -416,7 +437,6 @@ const UI = {
         const isEq = p.weaponUid === sel.uid || p.shieldUid === sel.uid;
         const identified = Engine.isItemIdentified(sel);
 
-        // 武器・盾の現在装備との差分比較！
         let compareHtml = "";
         if (sel.cat === "weapon" || sel.cat === "shield") {
             const cur = sel.cat === "weapon" ? Engine.getEquippedWeapon() : Engine.getEquippedShield();
@@ -460,7 +480,10 @@ const UI = {
                 <button onclick="Engine.useInventoryItem('${sel.uid}', '${mainAction}')" class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-black font-black text-xs">${mainLabel}</button>
                 ${Engine.inDungeon ? `
                     <button onclick="Engine.useInventoryItem('${sel.uid}', 'throw')" class="py-2 px-3 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-black text-xs">🎯 投げる</button>
-                    <button onclick="Engine.useInventoryItem('${sel.uid}', 'drop')" class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">👣 置く</button>
+                    ${(Engine.run && Engine.run.mapData && Engine.run.mapData.groundItems.some(g => g.x === Engine.run.px && g.y === Engine.run.py))
+                        ? `<button onclick="Engine.useInventoryItem('${sel.uid}', 'swap_floor')" class="py-2 px-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-black font-black text-xs">🔄 交換</button>`
+                        : `<button onclick="Engine.useInventoryItem('${sel.uid}', 'drop')" class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">👣 置く</button>`
+                    }
                 ` : ""}
                 <div class="flex items-center gap-1 ml-auto">
                     <span class="text-[9px] text-cyan-300 font-black">⚡登録:</span>
@@ -493,7 +516,7 @@ const UI = {
 };
 
 /* =====================================================================
- * Canvas ダンジョン＆縮小耐性バッチリのちびSDトークン描画＋ホバー詳細
+ * Canvas ダンジョン描画・タップ自動歩行・経路プレビュー・ミニマップ
  * ===================================================================== */
 const DungeonCanvas = {
     canvas: null, ctx: null, tileSize: 52, ro: null,
@@ -519,7 +542,6 @@ const DungeonCanvas = {
             return { tx: Math.floor((mx + camX) / ts), ty: Math.floor((my + camY) / ts) };
         };
 
-        // マウスホバーで敵・道具のワンタップ詳細カード表示！
         this.canvas.addEventListener("pointermove", (e) => {
             if (!Engine.inDungeon || !Engine.run || !Engine.run.mapData) return;
             const { tx, ty } = getTileAtClient(e.clientX, e.clientY);
@@ -549,14 +571,17 @@ const DungeonCanvas = {
             UI.showInspect(null);
         });
 
+        // タップ／クリックで最短経路自動歩行（敵や壁際でも絶対引っかからない！）
         this.canvas.addEventListener("pointerdown", (e) => {
             if (!Engine.inDungeon || !Engine.run || Engine.run.dead) return;
+            e.preventDefault();
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
             const { tx, ty } = getTileAtClient(e.clientX, e.clientY);
-            const dx = Math.sign(tx - Engine.run.px);
-            const dy = Math.sign(ty - Engine.run.py);
-            if (dx === 0 && dy === 0) Engine.playerFootAction();
-            else Engine.inputDir(dx, dy, e.shiftKey);
+            Engine.walkToTile(tx, ty, e.shiftKey);
         });
+
+        // 十字キー（D-pad）長押し連続移動バインド！
+        this.initDpadHold();
 
         let last = performance.now();
         const tick = (now) => {
@@ -581,6 +606,42 @@ const DungeonCanvas = {
             requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
+    },
+
+    initDpadHold() {
+        let holdDelay = null;
+        let holdInterval = null;
+        let activeBtn = null;
+
+        const stopHold = () => {
+            if (holdDelay) { clearTimeout(holdDelay); holdDelay = null; }
+            if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
+            if (activeBtn) { activeBtn.classList.remove("dpad-pressed"); activeBtn = null; }
+        };
+
+        document.querySelectorAll(".dpad-dir").forEach(btn => {
+            const dx = parseInt(btn.dataset.dx, 10);
+            const dy = parseInt(btn.dataset.dy, 10);
+            btn.addEventListener("pointerdown", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                stopHold();
+                activeBtn = btn;
+                btn.classList.add("dpad-pressed");
+                Engine.inputDir(dx, dy, e.shiftKey);
+                holdDelay = setTimeout(() => {
+                    holdInterval = setInterval(() => {
+                        if (!Engine.inDungeon || !Engine.run || Engine.run.dead) { stopHold(); return; }
+                        Engine.playerMove(dx, dy);
+                    }, 115);
+                }, 220);
+            });
+            btn.addEventListener("pointerup", stopHold);
+            btn.addEventListener("pointercancel", stopHold);
+            btn.addEventListener("pointerleave", stopHold);
+        });
+        window.addEventListener("pointerup", stopHold);
+        window.addEventListener("blur", stopHold);
     },
 
     ensureSizeAndRender() {
@@ -608,11 +669,9 @@ const DungeonCanvas = {
     drawChibiToken(ctx, cx, cy, rad, imgKey, ringColor, flash = 0) {
         ctx.save();
         ctx.translate(cx, cy);
-        // 柔らかい影
         ctx.fillStyle = "rgba(0,0,0,0.65)";
         ctx.beginPath(); ctx.ellipse(0, rad * 0.85, rad * 0.88, rad * 0.3, 0, 0, Math.PI * 2); ctx.fill();
 
-        // くっきり丸型メダルクリップ（ちびキャラが縮小しても超見やすい！）
         ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2);
         ctx.save(); ctx.clip();
         const img = Assets.get(imgKey);
@@ -624,7 +683,6 @@ const DungeonCanvas = {
         }
         ctx.restore();
 
-        // 太めの色分けリング
         ctx.strokeStyle = ringColor;
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
@@ -701,7 +759,6 @@ const DungeonCanvas = {
                 } else {
                     if (imgFloor) ctx.drawImage(imgFloor, px, py, ts, ts);
                     else { ctx.fillStyle = "#161224"; ctx.fillRect(px, py, ts, ts); }
-                    // 薄いグリッド線でマスの距離感をさらに分かりやすく
                     ctx.strokeStyle = "rgba(255,255,255,0.06)";
                     ctx.lineWidth = 1;
                     ctx.strokeRect(px, py, ts, ts);
@@ -715,7 +772,7 @@ const DungeonCanvas = {
                         if (imgStairs) ctx.drawImage(imgStairs, px, py, ts, ts);
                         else { ctx.fillStyle = "#22d3ee"; ctx.fillRect(px + 6, py + 6, ts - 12, ts - 12); }
                     }
-                    if (r.mutation.id === "ice") {
+                    if (r.mutation.id === "blizzard") {
                         ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
                         ctx.fillRect(px, py, ts, ts);
                     }
@@ -725,6 +782,23 @@ const DungeonCanvas = {
                     ctx.fillRect(px, py, ts, ts);
                 }
             }
+        }
+
+        // 1.5 自動歩行ルート＆目的地ハイライト
+        if (Engine.autoPath && Engine.autoPath.length > 0) {
+            ctx.save();
+            ctx.fillStyle = "rgba(34, 211, 238, 0.55)";
+            for (const step of Engine.autoPath) {
+                ctx.beginPath();
+                ctx.arc(step.x * ts + ts / 2, step.y * ts + ts / 2, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            if (Engine.autoTarget) {
+                ctx.strokeStyle = "#22d3ee";
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(Engine.autoTarget.x * ts + 4, Engine.autoTarget.y * ts + 4, ts - 8, ts - 8);
+            }
+            ctx.restore();
         }
 
         // 2. 罠
@@ -739,7 +813,7 @@ const DungeonCanvas = {
             this.drawItemBadge(ctx, ch.x * ts + 6, ch.y * ts + 6, ts - 12, "obj_chest", "#fde047");
         }
 
-        // 4. 落ちてるシンプルアイコン道具
+        // 4. 落ちているアイテム
         for (const gi of m.groundItems) {
             if (!r.revealed[gi.y][gi.x]) continue;
             this.drawItemBadge(ctx, gi.x * ts + 7, gi.y * ts + 7, ts - 14, gi.item.img, gi.item.forSale ? "#f59e0b" : "#38bdf8");
@@ -766,7 +840,7 @@ const DungeonCanvas = {
             }
         }
 
-        // 6. ちび主人公（風来人）＋くっきり向き三角形
+        // 6. ちび主人公＋向き三角形
         const pcx = r.px * ts + ts / 2, pcy = r.py * ts + ts / 2;
         if (Engine.isCurseAwakened()) {
             ctx.save();
@@ -818,63 +892,97 @@ const DungeonCanvas = {
 
         ctx.restore(); // カメラ解除
 
-        // 9. 右上ミニマップ
+        // 9. 右上ミニマップ（階段と現在地をくっきり強調！）
         const ms = 4;
         const mw = MapGen.width * ms, mh = MapGen.height * ms;
         const mx0 = w - mw - 10, my0 = 10;
-        ctx.fillStyle = "rgba(7, 5, 14, 0.8)";
+        ctx.fillStyle = "rgba(7, 5, 14, 0.84)";
         ctx.fillRect(mx0 - 3, my0 - 3, mw + 6, mh + 6);
-        ctx.strokeStyle = "rgba(245, 158, 11, 0.5)"; ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.55)"; ctx.lineWidth = 1.5;
         ctx.strokeRect(mx0 - 3, my0 - 3, mw + 6, mh + 6);
 
+        let stairPos = null;
         for (let y = 0; y < MapGen.height; y++) {
             for (let x = 0; x < MapGen.width; x++) {
                 if (!r.revealed[y][x]) continue;
                 const t = m.grid[y][x];
                 if (t === 0) continue;
-                ctx.fillStyle = t === 3 ? "#22d3ee" : (t === 4 ? "#f59e0b" : "rgba(139, 92, 246, 0.55)");
+                if (t === 3) stairPos = { x, y };
+                ctx.fillStyle = t === 3 ? "#22d3ee" : (t === 4 ? "#f59e0b" : "rgba(139, 92, 246, 0.58)");
                 ctx.fillRect(mx0 + x * ms, my0 + y * ms, ms, ms);
             }
         }
         for (const gi of m.groundItems) {
             if (r.revealed[gi.y][gi.x]) { ctx.fillStyle = "#38bdf8"; ctx.fillRect(mx0 + gi.x * ms, my0 + gi.y * ms, ms, ms); }
         }
+        if (stairPos) {
+            ctx.fillStyle = "#22d3ee";
+            ctx.fillRect(mx0 + stairPos.x * ms - 1, my0 + stairPos.y * ms - 1, ms + 2, ms + 2);
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1;
+            ctx.strokeRect(mx0 + stairPos.x * ms - 1, my0 + stairPos.y * ms - 1, ms + 2, ms + 2);
+        }
         for (const mob of m.monsters) {
             if (r.visible[mob.y][mob.x]) { ctx.fillStyle = mob.isShopkeeper ? "#fbbf24" : "#f43f5e"; ctx.fillRect(mx0 + mob.x * ms, my0 + mob.y * ms, ms, ms); }
         }
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(mx0 + r.px * ms, my0 + r.py * ms, ms, ms);
+        ctx.fillRect(mx0 + r.px * ms - 1, my0 + r.py * ms - 1, ms + 2, ms + 2);
 
         ctx.restore();
     }
 };
 
-// PCキーボード操作（1〜4クイック発動＋Shift便利ダッシュ対応！）
+// PCキーボード操作（e.code 最優先判定で日本語IME ONでも100%確実に動作！）
+let lastKeyMoveTs = 0;
 window.addEventListener("keydown", (e) => {
     if (!Engine.inDungeon || !Engine.run || Engine.run.dead) return;
+
+    // テキスト入力欄にフォーカスがある時だけ邪魔しない
+    const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+    const invOpen = !document.getElementById("inventory-modal").classList.contains("hidden");
     const anyModal = ["inventory-modal", "pot-modal", "result-modal", "help-modal", "portrait-modal"]
         .some(id => !document.getElementById(id).classList.contains("hidden"));
+
+    const c = e.code || "";
+    const k = (e.key || "").toLowerCase();
+
     if (anyModal) {
-        if (e.key === "Escape") {
+        if (c === "Escape" || k === "escape" || (invOpen && (c === "KeyI" || c === "Tab"))) {
+            e.preventDefault();
             ["inventory-modal", "pot-modal", "help-modal", "portrait-modal"].forEach(id => UI.toggleModal(id, false));
         }
         return;
     }
 
-    const k = e.key.toLowerCase();
+    // 移動系キーリピートを適度な速度にスロットル（ヌルヌルかつ暴走しない）
+    const now = performance.now();
+    const isMoveKey = ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","KeyZ","KeyC","Numpad1","Numpad2","Numpad3","Numpad4","Numpad6","Numpad7","Numpad8","Numpad9"].includes(c);
+    if (isMoveKey) {
+        e.preventDefault();
+        if (e.repeat && now - lastKeyMoveTs < 82) return;
+        lastKeyMoveTs = now;
+    }
+
     const dash = e.shiftKey;
-    if (k === "arrowup" || k === "w") { e.preventDefault(); Engine.inputDir(0, -1, dash); }
-    else if (k === "arrowdown" || k === "s") { e.preventDefault(); Engine.inputDir(0, 1, dash); }
-    else if (k === "arrowleft" || k === "a") { e.preventDefault(); Engine.inputDir(-1, 0, dash); }
-    else if (k === "arrowright" || k === "d") { e.preventDefault(); Engine.inputDir(1, 0, dash); }
-    else if (k === "q") { e.preventDefault(); Engine.inputDir(-1, -1, dash); }
-    else if (k === "e") { e.preventDefault(); Engine.inputDir(1, -1, dash); }
-    else if (k === " " || k === "enter") { e.preventDefault(); Engine.playerActionFront(); }
-    else if (k === "g") { e.preventDefault(); Engine.playerGrabThrow(); }
-    else if (k === "f") { e.preventDefault(); Engine.playerFootAction(); }
-    else if (k === "z") { e.preventDefault(); Engine.playerWait(); }
-    else if (k === "i") { e.preventDefault(); UI.openInventoryModal(); }
-    else if (k >= "1" && k <= "4") { e.preventDefault(); Engine.triggerQuickSlot(parseInt(k, 10) - 1); }
+    if (c === "ArrowUp" || c === "KeyW" || c === "Numpad8") Engine.inputDir(0, -1, dash);
+    else if (c === "ArrowDown" || c === "KeyS" || c === "Numpad2") Engine.inputDir(0, 1, dash);
+    else if (c === "ArrowLeft" || c === "KeyA" || c === "Numpad4") Engine.inputDir(-1, 0, dash);
+    else if (c === "ArrowRight" || c === "KeyD" || c === "Numpad6") Engine.inputDir(1, 0, dash);
+    else if (c === "KeyQ" || c === "Numpad7") Engine.inputDir(-1, -1, dash);
+    else if (c === "KeyE" || c === "Numpad9") Engine.inputDir(1, -1, dash);
+    else if (c === "KeyZ" || c === "Numpad1") Engine.inputDir(-1, 1, dash);
+    else if (c === "KeyC" || c === "Numpad3") Engine.inputDir(1, 1, dash);
+    else if (c === "Space" || c === "Enter" || c === "NumpadEnter") { e.preventDefault(); Engine.playerActionFront(); }
+    else if (c === "KeyG") { e.preventDefault(); Engine.playerGrabThrow(); }
+    else if (c === "KeyF") { e.preventDefault(); Engine.playerFootAction(); }
+    else if (c === "KeyX" || c === "Period" || c === "Numpad5") { e.preventDefault(); Engine.playerWait(); }
+    else if (c === "KeyR") { e.preventDefault(); Engine.restUntilHealed(); }
+    else if (c === "KeyI" || c === "Tab") { e.preventDefault(); UI.openInventoryModal(); }
+    else if (c === "Digit1" || c === "Digit2" || c === "Digit3" || c === "Digit4") {
+        e.preventDefault();
+        Engine.triggerQuickSlot(parseInt(c.slice(5), 10) - 1);
+    }
 });
 
 window.addEventListener("DOMContentLoaded", () => {

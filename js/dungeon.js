@@ -1,10 +1,33 @@
 /* =====================================================================
- * MUGEN YUKEMURI v3.0 - ランダム迷宮・6種妖怪・モンハウ・店ジェネレーター
+ * MUGEN YUKEMURI v3.1 - 100%到達保証・店主非封鎖・6種妖怪ジェネレーター
  * ===================================================================== */
 
 const MapGen = {
     width: 34,
     height: 24,
+
+    // BFSで (sx,sy) から (tx,ty) へ到達可能か検証（blockedSetは通行不可座標）
+    isReachable(grid, sx, sy, tx, ty, blockedSet = null) {
+        const w = this.width, h = this.height;
+        const vis = Array.from({ length: h }, () => Array(w).fill(false));
+        const q = [[sx, sy]];
+        vis[sy][sx] = true;
+        let head = 0;
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        while (head < q.length) {
+            const [cx, cy] = q[head++];
+            if (cx === tx && cy === ty) return true;
+            for (const [dx, dy] of dirs) {
+                const nx = cx + dx, ny = cy + dy;
+                if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                if (vis[ny][nx] || grid[ny][nx] === 0) continue;
+                if (blockedSet && blockedSet.has(`${nx},${ny}`)) continue;
+                vis[ny][nx] = true;
+                q.push([nx, ny]);
+            }
+        }
+        return false;
+    },
 
     // タイル: 0=壁, 1=部屋床, 2=通路床, 3=階段, 4=店の絨毯
     generate(floor, mutationId) {
@@ -13,7 +36,7 @@ const MapGen = {
         const roomGrid = Array.from({ length: h }, () => Array(w).fill(-1));
         const rooms = [];
 
-        for (let attempt = 0; attempt < 45 && rooms.length < 7; attempt++) {
+        for (let attempt = 0; attempt < 50 && rooms.length < 7; attempt++) {
             const rw = 5 + Math.floor(Math.random() * 5);
             const rh = 4 + Math.floor(Math.random() * 4);
             const rx = 2 + Math.floor(Math.random() * (w - rw - 4));
@@ -82,11 +105,22 @@ const MapGen = {
         const sy = Math.floor(endRoom.y + endRoom.h / 2);
         grid[sy][sx] = 3;
 
+        // 念のため全部屋の到達性をBFS保証（未接続があれば強制接続）
+        for (let i = 1; i < rooms.length; i++) {
+            const rx = Math.floor(rooms[i].x + rooms[i].w / 2);
+            const ry = Math.floor(rooms[i].y + rooms[i].h / 2);
+            if (!this.isReachable(grid, px, py, rx, ry)) {
+                connectRooms(startRoom, rooms[i]);
+            }
+        }
+
         let shopRoom = null, mhRoom = null;
         const midRooms = rooms.slice(1, rooms.length - 1);
         if (floor >= 2 && midRooms.length > 0) {
-            if (Math.random() < 0.40) {
-                shopRoom = midRooms[0];
+            // 絨毯を敷ける広さ（5x4以上）がある部屋を店候補にする
+            const shopCandidate = midRooms.find(r => r.w >= 5 && r.h >= 4);
+            if (shopCandidate && Math.random() < 0.40) {
+                shopRoom = shopCandidate;
                 shopRoom.isShop = true;
                 for (let yy = shopRoom.y + 1; yy < shopRoom.y + shopRoom.h - 1; yy++) {
                     for (let xx = shopRoom.x + 1; xx < shopRoom.x + shopRoom.w - 1; xx++) {
@@ -140,7 +174,6 @@ const MapGen = {
             };
         };
 
-        // 階層に応じた可愛い妖怪プール！
         const pickMobKey = () => {
             const pool = ["tanuki"];
             if (floor >= 1) pool.push("lantern");
@@ -150,13 +183,37 @@ const MapGen = {
             return pool[Math.floor(Math.random() * pool.length)];
         };
 
+        // 店主配置：絶対に通路口を塞がない安全な外周マスを選定！
         if (shopRoom) {
-            const skPos = { x: shopRoom.x, y: shopRoom.y };
+            const isAdjCorridor = (x, y) => {
+                for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+                    const nx = x + dx, ny = y + dy;
+                    if (nx >= 0 && nx < w && ny >= 0 && ny < h && grid[ny][nx] === 2) return true;
+                }
+                return false;
+            };
+            let skPos = null;
+            const edgeSpots = [];
+            for (let yy = shopRoom.y; yy < shopRoom.y + shopRoom.h; yy++) {
+                for (let xx = shopRoom.x; xx < shopRoom.x + shopRoom.w; xx++) {
+                    if (grid[yy][xx] === 1 && !isAdjCorridor(xx, yy)) {
+                        edgeSpots.push({ x: xx, y: yy });
+                    }
+                }
+            }
+            for (const cand of edgeSpots) {
+                const blk = new Set([`${cand.x},${cand.y}`]);
+                if (this.isReachable(grid, px, py, sx, sy, blk)) {
+                    skPos = cand; break;
+                }
+            }
+            if (!skPos) skPos = { x: shopRoom.x + 1, y: shopRoom.y + 1 };
+
             usedMob.add(`${skPos.x},${skPos.y}`);
             monsters.push(makeEnemy("shopkeeper", skPos.x, skPos.y));
             for (let k = 0; k < 4; k++) {
                 const pos = randTileInRoom(shopRoom, usedItem, true);
-                if (pos) {
+                if (pos && !(pos.x === skPos.x && pos.y === skPos.y)) {
                     usedItem.add(`${pos.x},${pos.y}`);
                     const item = Engine.rollRandomItem(floor, true);
                     item.forSale = true;

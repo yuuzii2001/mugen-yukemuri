@@ -28,8 +28,8 @@ const ONSEN_TRAITS = [
 const FLOOR_MUTATIONS = [
     { id: "normal",   name: "通常迷宮",       desc: "標準的な異界迷宮。油断は禁物。" },
     { id: "haste",    name: "全員倍速カオス", desc: "妖怪たちが超スピードで動き回る！" },
-    { id: "ice",      name: "氷結ツルツル床", desc: "一歩動くと壁か敵に当たるまで滑走！" },
-    { id: "glass",    name: "修羅・一撃必殺", desc: "敵も味方も与ダメージが3倍に跳ね上がる！" },
+    { id: "blizzard", name: "極寒ブリザード", desc: "凍てつく吹雪！毎ターン25%で敵が凍結(1T停止)する代わりに敵攻撃+20%！" },
+    { id: "glass",    name: "修羅・超火力場", desc: "こちらの与ダメ2.5倍！敵の攻撃も1.6倍に跳ね上がる！" },
     { id: "minefield",name: "爆弾魔の庭",     desc: "フロア中に大量の爆発地雷罠が仕掛けられている！" },
     { id: "goldrush", name: "黄金フィーバー", desc: "千両箱と獲得両が通常の3倍出現！" },
     { id: "darkness", name: "濃霧の闇夜",     desc: "視界が周囲2マスのみになる代わりに経験値2倍！" }
