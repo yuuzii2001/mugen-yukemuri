@@ -1,0 +1,28 @@
+/* =====================================================================
+ * MUGEN YUKEMURI v1.0 - スタイルシート
+ * ===================================================================== */
+:root {
+    --bg-base: #07060c;
+    --accent-gold: #ffd700;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #07060c; }
+::-webkit-scrollbar-thumb { background: #3b2a5c; border-radius: 4px; }
+
+body {
+    background-color: var(--bg-base);
+    font-family: 'Noto Sans JP', sans-serif;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.font-cinzel { font-family: 'Cinzel', serif; }
+
+.toast-msg {
+    animation: slideUp 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+}
+@keyframes slideUp {
+    from { transform: translateY(18px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
