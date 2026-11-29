@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>MUGEN YUKEMURI 〜カオス迷宮と異界の温泉宿〜</title>
+    <title>MUGEN YUKEMURI v3.0 〜ちび妖怪とカオス迷宮の温泉宿〜</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
@@ -11,18 +11,18 @@
 <body class="bg-[#07050c] text-slate-100 overflow-hidden h-screen w-screen flex flex-col">
 
     <!-- ==================== 1. タイトル＆アカウントログイン画面 ==================== -->
-    <div id="title-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-cover bg-center" style="background-image: linear-gradient(to bottom, rgba(7,5,12,0.65), rgba(7,5,12,0.92)), url('assets/img/hub_bg.jpg');">
-        <div class="max-w-2xl w-full bg-[#130d1d]/92 border-2 border-amber-500/50 rounded-3xl p-5 sm:p-8 shadow-[0_0_60px_rgba(245,158,11,0.22)] backdrop-blur-md my-auto">
+    <div id="title-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-cover bg-center" style="background-image: linear-gradient(to bottom, rgba(7,5,12,0.62), rgba(7,5,12,0.92)), url('assets/img/hub_bg.jpg');">
+        <div class="max-w-2xl w-full bg-[#130d1d]/93 border-2 border-amber-500/50 rounded-3xl p-5 sm:p-8 shadow-[0_0_60px_rgba(245,158,11,0.25)] backdrop-blur-md my-auto">
             <div class="text-center mb-5">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-950/85 border border-amber-400/40 text-amber-300 text-[11px] font-black tracking-widest mb-2">
-                    <span>CHAOS MYSTERY DUNGEON × OTHERWORLD ONSEN</span>
-                    <span class="px-1.5 py-0.5 rounded bg-amber-400 text-black text-[9px]">FULL CG v2.0</span>
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-950/85 border border-amber-400/45 text-amber-300 text-[11px] font-black tracking-widest mb-2">
+                    <span>CHIBI ROGUELIKE × ONSEN HUB × CHAOS DUNGEON</span>
+                    <span class="px-1.5 py-0.5 rounded bg-amber-400 text-black text-[9px]">VER 3.0</span>
                 </div>
                 <h1 class="font-cinzel text-3xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-rose-300 to-purple-400 tracking-wider drop-shadow-lg">
                     MUGEN YUKEMURI
                 </h1>
                 <p class="text-amber-200 text-xs sm:text-sm font-bold tracking-widest mt-1">
-                    〜 カオス迷宮と異界の温泉宿 〜
+                    〜 ちび妖怪とカオス迷宮の温泉宿 〜
                 </p>
             </div>
 
@@ -65,16 +65,15 @@
             </div>
 
             <div class="grid grid-cols-3 gap-2 text-[10px] text-slate-200 bg-black/50 border border-amber-900/40 rounded-xl p-2.5 text-center">
-                <div><span class="text-amber-300 font-black">♨️ カオス温泉＆合成</span><br>体質バフ＆無限印合成・呪怨覚醒</div>
-                <div><span class="text-purple-300 font-black">🌀 毎回変わる迷宮</span><br>視界・罠・モンハウ・フロア変異</div>
-                <div><span class="text-rose-400 font-black">💥 なんでも投擲＆泥棒</span><br>敵も罠も投げ飛ばせ！鬼強い店主</div>
+                <div><span class="text-amber-300 font-black">🐣 可愛いSD＆快適UI</span><br>4枠ショートカット・自動振り向き・ダッシュ</div>
+                <div><span class="text-purple-300 font-black">🌀 6種のちび妖怪＆変異</span><br>猫又・雪女・提灯・雷神ちゃん＆フロア変異</div>
+                <div><span class="text-rose-400 font-black">💥 合成・呪怨・泥棒</span><br>無限印合成・掴み投げ・罠引っこ抜き爆破</div>
             </div>
         </div>
     </div>
 
     <!-- ==================== 2. 拠点画面：湯けむり万屋 ==================== -->
     <div id="hub-screen" class="hidden flex-1 flex flex-col h-screen w-screen overflow-hidden bg-cover bg-center" style="background-image: linear-gradient(to bottom, rgba(8,5,14,0.72), rgba(8,5,14,0.92)), url('assets/img/hub_bg.jpg');">
-        <!-- 拠点ヘッダー -->
         <header class="bg-[#140e1f]/95 border-b border-amber-500/35 px-3 sm:px-5 py-2.5 flex flex-wrap justify-between items-center gap-2 z-10 shrink-0">
             <div class="flex items-center gap-3 flex-wrap">
                 <div class="flex items-center gap-2">
@@ -87,7 +86,7 @@
                 <span class="px-3 py-1 rounded-xl bg-black/60 border border-amber-500/40 text-xs font-black text-amber-300">
                     🪙 <span id="hub-gold">0</span> 両
                 </span>
-                <span id="hub-onsen-badge" class="px-3 py-1 rounded-xl bg-cyan-950/80 border border-cyan-400/50 text-xs font-black text-cyan-200">
+                <span class="px-3 py-1 rounded-xl bg-cyan-950/80 border border-cyan-400/50 text-xs font-black text-cyan-200">
                     ♨️ 体質: <span id="hub-onsen-text">未入浴</span>
                 </span>
             </div>
@@ -98,21 +97,20 @@
             </div>
         </header>
 
-        <!-- 拠点メインコンテンツ -->
         <div class="flex-1 overflow-y-auto p-3 sm:p-5">
             <div class="max-w-5xl mx-auto space-y-4">
                 <!-- 現在の出撃装備＆持ち物サマリー -->
                 <div class="bg-black/65 border border-amber-500/35 rounded-2xl p-3.5 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-3">
-                        <div class="flex items-center gap-2 bg-[#161024] px-3 py-1.5 rounded-xl border border-amber-500/30">
-                            <img id="hub-eq-weapon-img" src="assets/img/item_katana.jpg" class="w-8 h-8 rounded-lg object-cover border border-amber-400/50">
+                        <div class="flex items-center gap-2 bg-[#161024] px-3 py-1.5 rounded-xl border border-amber-500/35">
+                            <img src="assets/img/item_katana.jpg" class="w-9 h-9 rounded-lg object-cover border border-amber-400/60">
                             <div>
                                 <div class="text-[9px] text-slate-400 font-bold">装備武器</div>
-                                <div id="hub-eq-weapon" class="text-xs font-black text-amber-300">なし</div>
+                                <div id="hub-eq-weapon" class="text-xs font-black text-amber-300">素手</div>
                             </div>
                         </div>
-                        <div class="flex items-center gap-2 bg-[#161024] px-3 py-1.5 rounded-xl border border-cyan-500/30">
-                            <img id="hub-eq-shield-img" src="assets/img/item_shield.jpg" class="w-8 h-8 rounded-lg object-cover border border-cyan-400/50">
+                        <div class="flex items-center gap-2 bg-[#161024] px-3 py-1.5 rounded-xl border border-cyan-500/35">
+                            <img src="assets/img/item_shield.jpg" class="w-9 h-9 rounded-lg object-cover border border-cyan-400/60">
                             <div>
                                 <div class="text-[9px] text-slate-400 font-bold">装備盾</div>
                                 <div id="hub-eq-shield" class="text-xs font-black text-cyan-300">なし</div>
@@ -120,15 +118,16 @@
                         </div>
                     </div>
                     <div class="text-xs font-bold text-slate-300 flex items-center gap-3">
-                        <span>🎒 持込道具: <b id="hub-inv-cnt" class="text-white">0/20</b></span>
-                        <span>📦 倉庫保管: <b id="hub-wh-cnt" class="text-amber-300">0/30</b></span>
+                        <button onclick="UI.openInventoryModal()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-black text-xs">
+                            🎒 装備・持ち物整理 (<span id="hub-inv-cnt">0/20</span>)
+                        </button>
+                        <span>📦 倉庫: <b id="hub-wh-cnt" class="text-amber-300">0/30</b></span>
                     </div>
                 </div>
 
-                <!-- ヒロイン2名カード -->
+                <!-- ヒロイン2名カード（拠点は超美麗CG立ち絵！） -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- 狐耳の女将・玉藻 -->
-                    <div class="bg-[#140e21]/88 border-2 border-amber-500/45 rounded-3xl p-4 sm:p-5 flex gap-4 items-start shadow-2xl backdrop-blur-md">
+                    <div class="bg-[#140e21]/90 border-2 border-amber-500/45 rounded-3xl p-4 sm:p-5 flex gap-4 items-start shadow-2xl backdrop-blur-md">
                         <div onclick="UI.openPortrait('assets/img/okami.jpg', '狐耳の女将・玉藻')" class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-amber-400/80 shrink-0 cursor-pointer relative shadow-lg group">
                             <img src="assets/img/okami.jpg" alt="玉藻" class="w-full h-full object-cover group-hover:scale-105 transition">
                             <span class="absolute bottom-1 right-1 bg-black/75 text-[9px] px-1 rounded text-amber-300">🔍</span>
@@ -136,20 +135,19 @@
                         <div class="space-y-2 text-left flex-1 min-w-0">
                             <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/30 text-amber-300 font-bold text-[9px] uppercase">Inn Proprietor</span>
                             <h3 class="text-base font-black text-white">狐耳の女将・玉藻</h3>
-                            <p id="talk-okami" class="text-xs text-slate-200 leading-relaxed">「おかえりなさいませ。秘湯で奇異な力を宿すもよし、大事な霊刀を倉庫へ預けるもよしですよ♪」</p>
+                            <p id="talk-okami" class="text-xs text-slate-200 leading-relaxed">「おかえりなさいませ♪秘湯で不思議な体質を宿すもよし、大事な霊刀を倉庫へ預けるもよしですよ。」</p>
                             <div class="flex flex-wrap gap-2 pt-1">
-                                <button onclick="UI.openOnsenModal()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-500 hover:brightness-110 text-black font-black text-xs shadow transition active:scale-95">
+                                <button onclick="UI.openOnsenModal()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-400 hover:brightness-110 text-black font-black text-xs shadow transition active:scale-95">
                                     ♨️ カオス温泉へ
                                 </button>
-                                <button onclick="UI.openWarehouseModal()" class="px-3 py-2 rounded-xl bg-amber-950/80 hover:bg-amber-900 text-amber-200 font-black text-xs border border-amber-500/50 transition active:scale-95">
+                                <button onclick="UI.openWarehouseModal()" class="px-3 py-2 rounded-xl bg-amber-950/85 hover:bg-amber-900 text-amber-200 font-black text-xs border border-amber-500/50 transition active:scale-95">
                                     📦 玉藻の倉庫
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- 鬼娘・紅蓮 -->
-                    <div class="bg-[#1d0e15]/88 border-2 border-rose-500/45 rounded-3xl p-4 sm:p-5 flex gap-4 items-start shadow-2xl backdrop-blur-md">
+                    <div class="bg-[#1d0e15]/90 border-2 border-rose-500/45 rounded-3xl p-4 sm:p-5 flex gap-4 items-start shadow-2xl backdrop-blur-md">
                         <div onclick="UI.openPortrait('assets/img/smith_oni.jpg', '合成の鬼娘・紅蓮')" class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-rose-400/80 shrink-0 cursor-pointer relative shadow-lg group">
                             <img src="assets/img/smith_oni.jpg" alt="紅蓮" class="w-full h-full object-cover group-hover:scale-105 transition">
                             <span class="absolute bottom-1 right-1 bg-black/75 text-[9px] px-1 rounded text-rose-300">🔍</span>
@@ -157,12 +155,12 @@
                         <div class="space-y-2 text-left flex-1 min-w-0">
                             <span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400/30 text-rose-300 font-bold text-[9px] uppercase">Cauldron Blacksmith</span>
                             <h3 class="text-base font-black text-white">合成の鬼娘・紅蓮</h3>
-                            <p id="talk-guren" class="text-xs text-slate-200 leading-relaxed">「おっ、いい武器拾ってきたじゃねぇか！あたしの合成釜で印を無制限に重ねてやるよ！」</p>
+                            <p id="talk-guren" class="text-xs text-slate-200 leading-relaxed">「いい妖刀拾ってきたじゃねぇか！あたしの合成釜で印を無制限にブチ込んでやるよ！」</p>
                             <div class="flex flex-wrap gap-2 pt-1">
                                 <button onclick="UI.openForgeModal()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white font-black text-xs shadow transition active:scale-95">
                                     🔥 無限印・合成釜
                                 </button>
-                                <button onclick="UI.openShopHubModal()" class="px-3 py-2 rounded-xl bg-purple-950/80 hover:bg-purple-900 text-purple-200 font-black text-xs border border-purple-500/50 transition active:scale-95">
+                                <button onclick="UI.openShopHubModal()" class="px-3 py-2 rounded-xl bg-purple-950/85 hover:bg-purple-900 text-purple-200 font-black text-xs border border-purple-500/50 transition active:scale-95">
                                     🛒 宿の仕入れ
                                 </button>
                             </div>
@@ -172,12 +170,11 @@
             </div>
         </div>
 
-        <!-- 出撃フッター -->
         <div class="p-3.5 bg-[#120d1c]/95 border-t border-amber-500/35 flex flex-wrap items-center justify-center gap-3 shrink-0">
             <button onclick="Engine.startDungeonRun(false)" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-rose-600 to-purple-700 hover:brightness-110 text-white font-black text-base sm:text-lg shadow-[0_0_25px_rgba(245,158,11,0.45)] transition transform hover:scale-[1.02] active:scale-95">
                 ⚔️ 持ち込みありで迷宮へ出撃！
             </button>
-            <button onclick="Engine.startDungeonRun(true)" class="px-5 py-3.5 rounded-2xl bg-[#1d142b] hover:bg-[#2a1d3d] border-2 border-purple-500/60 text-purple-200 font-black text-xs sm:text-sm transition active:scale-95" title="持ち物を倉庫に預けて素手で挑む本格シレンモード">
+            <button onclick="Engine.startDungeonRun(true)" class="px-5 py-3.5 rounded-2xl bg-[#1d142b] hover:bg-[#2a1d3d] border-2 border-purple-500/60 text-purple-200 font-black text-xs sm:text-sm transition active:scale-95">
                 🌀 もっとカオスな迷宮（素手・未識別）
             </button>
         </div>
@@ -196,12 +193,12 @@
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="text-rose-400">❤️</span>
-                    <div class="w-24 sm:w-32 bg-slate-900 rounded-full h-3.5 relative overflow-hidden border border-rose-500/40">
+                    <div class="w-24 sm:w-32 bg-slate-900 rounded-full h-3.5 relative overflow-hidden border border-rose-500/45">
                         <div id="hud-hp-bar" class="bg-gradient-to-r from-rose-600 to-emerald-500 h-full transition-all" style="width:100%"></div>
                         <span id="hud-hp-txt" class="absolute inset-0 flex items-center justify-center text-[9px] text-white font-black drop-shadow">100/100</span>
                     </div>
                 </div>
-                <div class="flex items-center gap-1 text-amber-300" title="満腹度（0になると毎ターンHP減少）">
+                <div class="flex items-center gap-1 text-amber-300" title="満腹度（0で毎ターンHP減少）">
                     <span>🍙</span><span id="hud-belly">100</span>/<span id="hud-max-belly">100</span>
                 </div>
                 <div class="flex items-center gap-1 text-yellow-400">
@@ -211,11 +208,11 @@
             </div>
 
             <div class="flex items-center gap-1.5 flex-wrap">
-                <div id="hud-mutation-badge" class="px-2.5 py-1 rounded-xl bg-rose-950/90 border border-rose-400/60 text-rose-200 text-[10px] font-black">
+                <div class="px-2.5 py-1 rounded-xl bg-rose-950/90 border border-rose-400/60 text-rose-200 text-[10px] font-black">
                     🎲 <span id="hud-mutation-text">通常迷宮</span>
                 </div>
-                <button onclick="Engine.descendStairs()" id="btn-stairs" class="hidden px-3 py-1 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-black animate-bounce shadow-lg">
-                    🌀 階段を下りる (Space)
+                <button onclick="Engine.toggleAutoFace()" id="btn-autoface" class="px-2 py-1 rounded-xl bg-cyan-950 border border-cyan-400/60 text-cyan-200 text-[10px] font-black" title="隣接する敵へ自動で向きを合わせる">
+                    🎯 自動向:ON
                 </button>
                 <button onclick="UI.openInventoryModal()" class="px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black transition active:scale-95">
                     🎒 持ち物 (<span id="hud-inv-count">0</span>/20)
@@ -231,56 +228,63 @@
             <main id="canvas-wrapper" class="flex-1 relative bg-[#05040a] overflow-hidden border-b lg:border-b-0 lg:border-r border-amber-500/25 min-h-[260px]">
                 <canvas id="dungeon-canvas" class="w-full h-full block cursor-pointer"></canvas>
 
-                <!-- 左上操作ヒント＆フロア情報 -->
-                <div class="absolute top-2 left-2 flex flex-wrap gap-1.5 pointer-events-none z-10">
-                    <div id="dungeon-banner" class="px-2.5 py-1 rounded-xl bg-black/75 border border-amber-500/35 text-[10px] text-amber-200 font-bold backdrop-blur-sm">
-                        WASD/矢印:移動＆体当たり ｜ Space:攻撃/調べる ｜ G:敵や罠を掴む ｜ I:持ち物
+                <!-- 🔍 ワンタップ／ホバー詳細カード（マップ上の敵やアイテムを分かりやすく表示！） -->
+                <div id="inspect-card" class="hidden absolute top-2 left-2 bg-[#120d1e]/92 border border-amber-400/60 rounded-2xl px-3 py-2 flex items-center gap-2.5 shadow-xl pointer-events-none z-20 max-w-xs backdrop-blur-sm">
+                    <img id="inspect-img" src="assets/img/mob_tanuki.jpg" class="w-10 h-10 rounded-xl object-cover border border-amber-400/70 shrink-0">
+                    <div class="min-w-0">
+                        <div id="inspect-title" class="text-xs font-black text-white truncate"></div>
+                        <div id="inspect-sub" class="text-[10px] text-amber-200 font-bold truncate"></div>
                     </div>
                 </div>
 
                 <!-- 泥棒手配バナー -->
-                <div id="thief-banner" class="hidden absolute top-11 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-rose-700/95 border-2 border-yellow-300 text-white font-black text-xs sm:text-sm animate-pulse shadow-2xl pointer-events-none z-20">
+                <div id="thief-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-rose-700/95 border-2 border-yellow-300 text-white font-black text-xs sm:text-sm animate-pulse shadow-2xl pointer-events-none z-20">
                     🚨 泥棒手配中！！倍速の店主から逃げ切り階段へ向かえ！！
                 </div>
 
                 <!-- モンスターハウス / ボス警告カットイン -->
-                <div id="event-cutin" class="hidden absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/92 border-2 border-rose-500 rounded-2xl p-4 flex items-center gap-4 shadow-[0_0_50px_rgba(244,63,94,0.7)] pointer-events-none z-30 max-w-md w-[90%]">
+                <div id="event-cutin" class="hidden absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/92 border-2 border-rose-500 rounded-2xl p-4 flex items-center gap-4 shadow-[0_0_50px_rgba(244,63,94,0.75)] pointer-events-none z-30 max-w-md w-[90%]">
                     <img id="cutin-img" src="assets/img/boss_raijin.jpg" class="w-20 h-20 rounded-xl object-cover border-2 border-amber-400 shrink-0">
                     <div>
                         <div id="cutin-tag" class="text-rose-400 font-cinzel font-black text-[10px] tracking-widest">WARNING</div>
-                        <div id="cutin-title" class="text-white font-black text-lg">雷神鬼 降臨！</div>
+                        <div id="cutin-title" class="text-white font-black text-lg">雷神ちゃん 降臨！</div>
                         <div id="cutin-sub" class="text-xs text-amber-300 font-bold mt-0.5"></div>
                     </div>
                 </div>
 
-                <!-- モバイル＆マウス用 方向キーパッド -->
-                <div class="absolute bottom-3 left-3 grid grid-cols-3 gap-1 w-32 h-32 opacity-90 z-20 select-none">
-                    <button onclick="Engine.playerMove(-1, -1)" class="dpad-btn">↖</button>
-                    <button onclick="Engine.playerMove(0, -1)" class="dpad-btn text-base">▲</button>
-                    <button onclick="Engine.playerMove(1, -1)" class="dpad-btn">↗</button>
-                    <button onclick="Engine.playerMove(-1, 0)" class="dpad-btn text-base">◀</button>
-                    <button onclick="Engine.playerWait()" class="dpad-btn bg-amber-600/85 text-black font-black text-[10px]">待機</button>
-                    <button onclick="Engine.playerMove(1, 0)" class="dpad-btn text-base">▶</button>
-                    <button onclick="Engine.playerMove(-1, 1)" class="dpad-btn">↙</button>
-                    <button onclick="Engine.playerMove(0, 1)" class="dpad-btn text-base">▼</button>
-                    <button onclick="Engine.playerMove(1, 1)" class="dpad-btn">↘</button>
+                <!-- 方向キーパッド ＋ 便利ダッシュ切替 -->
+                <div class="absolute bottom-3 left-3 flex flex-col gap-1.5 z-20 select-none">
+                    <button id="btn-dash-toggle" onclick="Engine.toggleDashMode()" class="px-2.5 py-1 rounded-xl bg-black/80 border border-cyan-500/50 text-cyan-300 font-black text-[10px] shadow transition">
+                        💨 ダッシュ: OFF (Shift)
+                    </button>
+                    <div class="grid grid-cols-3 gap-1 w-32 h-32 opacity-92">
+                        <button onclick="Engine.inputDir(-1, -1)" class="dpad-btn">↖</button>
+                        <button onclick="Engine.inputDir(0, -1)" class="dpad-btn text-base">▲</button>
+                        <button onclick="Engine.inputDir(1, -1)" class="dpad-btn">↗</button>
+                        <button onclick="Engine.inputDir(-1, 0)" class="dpad-btn text-base">◀</button>
+                        <button onclick="Engine.playerWait()" class="dpad-btn bg-amber-600/85 text-black font-black text-[10px]">待機</button>
+                        <button onclick="Engine.inputDir(1, 0)" class="dpad-btn text-base">▶</button>
+                        <button onclick="Engine.inputDir(-1, 1)" class="dpad-btn">↙</button>
+                        <button onclick="Engine.inputDir(0, 1)" class="dpad-btn text-base">▼</button>
+                        <button onclick="Engine.inputDir(1, 1)" class="dpad-btn">↘</button>
+                    </div>
                 </div>
             </main>
 
-            <!-- 右サイドバー：装備・カオスアクション・リアルタイムログ -->
-            <aside class="w-full lg:w-[370px] h-[44%] lg:h-full bg-[#0c0814] flex flex-col overflow-hidden shrink-0">
-                <!-- 装備スロット（実アイコン画像付き） -->
-                <div class="p-2.5 bg-[#140e21] border-b border-purple-900/50 grid grid-cols-2 gap-2 shrink-0">
-                    <div onclick="UI.openInventoryModal()" class="bg-black/55 hover:bg-black/80 border border-amber-500/35 rounded-xl p-2 flex items-center gap-2 cursor-pointer transition">
-                        <img id="eq-weapon-img" src="assets/img/item_katana.jpg" class="w-10 h-10 rounded-lg object-cover border border-amber-400/50 shrink-0">
+            <!-- 右サイドバー：装備・スマートアクション・4枠ショートカット・ログ -->
+            <aside class="w-full lg:w-[385px] h-[46%] lg:h-full bg-[#0c0814] flex flex-col overflow-hidden shrink-0">
+                <!-- 装備スロット -->
+                <div class="p-2 bg-[#140e21] border-b border-purple-900/50 grid grid-cols-2 gap-2 shrink-0">
+                    <div onclick="UI.openInventoryModal('equip')" class="bg-black/55 hover:bg-black/80 border border-amber-500/40 rounded-xl p-1.5 flex items-center gap-2 cursor-pointer transition">
+                        <img src="assets/img/item_katana.jpg" class="w-10 h-10 rounded-lg object-cover border border-amber-400/60 shrink-0">
                         <div class="min-w-0">
                             <div class="text-[9px] text-slate-400 font-bold">武器 <span id="eq-weapon-atk" class="text-amber-300">攻0</span></div>
                             <div id="eq-weapon" class="text-[11px] font-black text-amber-200 truncate">素手</div>
                             <div id="eq-weapon-seals" class="text-[9px] text-purple-300 truncate"></div>
                         </div>
                     </div>
-                    <div onclick="UI.openInventoryModal()" class="bg-black/55 hover:bg-black/80 border border-cyan-500/35 rounded-xl p-2 flex items-center gap-2 cursor-pointer transition">
-                        <img id="eq-shield-img" src="assets/img/item_shield.jpg" class="w-10 h-10 rounded-lg object-cover border border-cyan-400/50 shrink-0">
+                    <div onclick="UI.openInventoryModal('equip')" class="bg-black/55 hover:bg-black/80 border border-cyan-500/40 rounded-xl p-1.5 flex items-center gap-2 cursor-pointer transition">
+                        <img src="assets/img/item_shield.jpg" class="w-10 h-10 rounded-lg object-cover border border-cyan-400/60 shrink-0">
                         <div class="min-w-0">
                             <div class="text-[9px] text-slate-400 font-bold">盾 <span id="eq-shield-def" class="text-cyan-300">防0</span></div>
                             <div id="eq-shield" class="text-[11px] font-black text-cyan-200 truncate">なし</div>
@@ -289,44 +293,68 @@
                     </div>
                 </div>
 
-                <!-- カオスアクションボタン -->
-                <div class="p-2 bg-[#0f0a19] border-b border-purple-900/50 grid grid-cols-4 gap-1.5 shrink-0 text-[10px] sm:text-[11px] font-black">
+                <!-- ⚡ 4枠クイックショートカットバー（シレン6流ワンタップ発動！） -->
+                <div class="px-2 py-1.5 bg-[#100b1b] border-b border-purple-900/50 shrink-0">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[9px] font-black text-cyan-300 tracking-wider">⚡ クイック発動（1〜4キー / ワンタップ即使用）</span>
+                        <button onclick="UI.openInventoryModal()" class="text-[9px] text-amber-300 underline font-bold">登録変更</button>
+                    </div>
+                    <div id="quick-slot-bar" class="grid grid-cols-4 gap-1.5"></div>
+                </div>
+
+                <!-- スマートアクションボタン -->
+                <div class="p-2 bg-[#0e0918] border-b border-purple-900/50 grid grid-cols-3 gap-1.5 shrink-0 text-[11px] font-black">
                     <button onclick="Engine.playerActionFront()" class="py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:brightness-110 text-white shadow active:scale-95">
-                        ⚔️ 攻撃/会話
+                        ⚔️ 攻撃 (Space)
                     </button>
-                    <button onclick="Engine.playerGrabThrow()" class="py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:brightness-110 text-white shadow active:scale-95" title="目の前の敵・店主を掴んで吹っ飛ばす！または足元の罠を引っこ抜く">
-                        💥 掴み投げ
+                    <button onclick="Engine.playerGrabThrow()" class="py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:brightness-110 text-white shadow active:scale-95">
+                        💥 掴み投げ (G)
                     </button>
-                    <button onclick="Engine.playerFootAction()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 active:scale-95">
-                        👣 足元/罠抜
-                    </button>
-                    <button onclick="Engine.playerWait()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 active:scale-95">
-                        ⏳ 足踏み
+                    <button id="btn-smart-foot" onclick="Engine.playerFootAction()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 active:scale-95 transition">
+                        👣 足元 (F)
                     </button>
                 </div>
 
-                <!-- 店精算バー（未払いがある時のみ表示） -->
+                <!-- 店精算バー -->
                 <div id="shop-debt-bar" class="hidden px-3 py-1.5 bg-amber-950/90 border-b border-amber-400/50 flex justify-between items-center text-xs font-black text-amber-200 shrink-0">
                     <span>🛒 未払い合計: <span id="hud-debt">0</span>両</span>
                     <button onclick="Engine.payShopkeeper()" class="px-2.5 py-1 rounded-lg bg-amber-400 text-black text-[10px]">精算する</button>
                 </div>
 
                 <!-- リアルタイム冒険ログ -->
-                <div class="flex-1 overflow-y-auto p-3 font-mono text-[11px] space-y-1.5 text-slate-200 bg-black/65 select-text" id="game-log"></div>
+                <div class="flex-1 overflow-y-auto p-2.5 font-mono text-[11px] space-y-1 text-slate-200 bg-black/65 select-text" id="game-log"></div>
             </aside>
         </div>
     </div>
 
-    <!-- ==================== 4. 各種モーダル ==================== -->
-
-    <!-- 持ち物インベントリ＆投擲/使用/合成の壺モーダル -->
-    <div id="inventory-modal" class="hidden fixed inset-0 z-50 bg-black/82 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) UI.toggleModal('inventory-modal', false)">
-        <div class="max-w-lg w-full bg-[#150f22] border-2 border-amber-500/50 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3 max-h-[88vh] flex flex-col">
-            <div class="flex justify-between items-center border-b border-purple-900/50 pb-2.5 shrink-0">
-                <h3 class="font-black text-sm text-amber-300">🎒 持ち物 (<span id="modal-inv-count">0</span>/20)</h3>
-                <button onclick="UI.toggleModal('inventory-modal', false)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-white font-bold">✕ 閉じる</button>
+    <!-- ==================== 4. 持ち物＆装備比較モーダル（v3.0 大刷新！） ==================== -->
+    <div id="inventory-modal" class="hidden fixed inset-0 z-50 bg-black/84 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4" onclick="if(event.target===this) UI.toggleModal('inventory-modal', false)">
+        <div class="max-w-2xl w-full bg-[#150f23] border-2 border-amber-500/55 rounded-3xl p-4 shadow-2xl flex flex-col max-h-[90vh] gap-3">
+            <!-- ヘッダー＆自動整頓 -->
+            <div class="flex flex-wrap justify-between items-center gap-2 border-b border-purple-900/50 pb-2.5 shrink-0">
+                <h3 class="font-black text-sm text-amber-300">🎒 持ち物・装備 (<span id="modal-inv-count">0</span>/20)</h3>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="Engine.sortInventory()" class="px-3 py-1 rounded-lg bg-cyan-900 hover:bg-cyan-800 border border-cyan-400/50 text-cyan-200 font-black text-xs">✨ 自動整頓</button>
+                    <button onclick="UI.toggleModal('inventory-modal', false)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-white font-bold">✕ 閉じる</button>
+                </div>
             </div>
-            <div id="modal-inv-list" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+
+            <!-- カテゴリタブ -->
+            <div id="inv-tabs" class="grid grid-cols-5 gap-1 text-[10px] sm:text-xs font-black shrink-0">
+                <button onclick="UI.setInvTab('all')" data-tab="all" class="inv-tab py-1.5 rounded-xl border transition">すべて</button>
+                <button onclick="UI.setInvTab('equip')" data-tab="equip" class="inv-tab py-1.5 rounded-xl border transition">⚔️装備</button>
+                <button onclick="UI.setInvTab('heal')" data-tab="heal" class="inv-tab py-1.5 rounded-xl border transition">🍙回復</button>
+                <button onclick="UI.setInvTab('magic')" data-tab="magic" class="inv-tab py-1.5 rounded-xl border transition">📜巻・杖</button>
+                <button onclick="UI.setInvTab('other')" data-tab="other" class="inv-tab py-1.5 rounded-xl border transition">🏺壺・罠</button>
+            </div>
+
+            <!-- アイテム一覧（グリッド＆リスト見やすく） -->
+            <div id="modal-inv-list" class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1 min-h-[150px]"></div>
+
+            <!-- 選択中アイテムの詳細＆装備差分比較＆アクションパネル -->
+            <div id="inv-detail-panel" class="bg-black/65 border border-amber-500/40 rounded-2xl p-3 shrink-0 space-y-2.5">
+                <div class="text-xs text-slate-400 text-center py-2">アイテムをタップすると性能比較・印詳細・操作ボタンが出るぞ！</div>
+            </div>
         </div>
     </div>
 
@@ -356,7 +384,7 @@
                 </div>
             </div>
             <div class="p-4 sm:p-5 space-y-3">
-                <p class="text-xs text-slate-200 leading-relaxed">霊力が溶け出した異界の温泉。入浴すると次の迷宮探索中ずっと発動する<b class="text-amber-300">ランダム特殊体質</b>が宿るぞ！（50両で何度でも入り直しOK・初回無料）</p>
+                <p class="text-xs text-slate-200 leading-relaxed">霊力が溶け出した異界の温泉。入浴すると次の迷宮探索中ずっと発動する<b class="text-amber-300">ランダム特殊体質</b>が宿るぞ！（初回無料・2回目以降50両）</p>
                 <div id="onsen-current-box" class="p-3 rounded-xl bg-black/55 border border-cyan-500/40 text-xs text-cyan-200 font-bold"></div>
                 <div class="flex gap-2">
                     <button onclick="Engine.batheOnsen()" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-400 hover:brightness-110 text-black font-black text-sm shadow">
@@ -440,7 +468,7 @@
         </div>
     </div>
 
-    <!-- リザルト（倒れた / 生還）モーダル -->
+    <!-- リザルトモーダル -->
     <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
         <div class="max-w-md w-full bg-[#150f22] border-2 border-amber-400/70 rounded-3xl p-6 text-center shadow-2xl space-y-4">
             <div id="res-tag" class="inline-block px-3 py-1 rounded-full bg-rose-950 text-rose-300 text-[10px] font-black tracking-widest">DUNGEON RESULT</div>
@@ -468,27 +496,28 @@
     <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) UI.toggleModal('help-modal', false)">
         <div class="max-w-lg w-full bg-[#140e21] border border-amber-500/50 rounded-3xl p-5 space-y-3 text-xs text-slate-200 leading-relaxed max-h-[85vh] overflow-y-auto">
             <div class="flex justify-between items-center">
-                <h3 class="text-base font-black text-amber-300">📖 MUGEN YUKEMURI 遊び方＆カオス仕様</h3>
+                <h3 class="text-base font-black text-amber-300">📖 MUGEN YUKEMURI v3.0 快適ガイド</h3>
                 <button onclick="UI.toggleModal('help-modal', false)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold">✕</button>
             </div>
             <div class="p-3 rounded-xl bg-black/45 border border-purple-900/50">
-                <div class="font-black text-cyan-300 mb-1">1. 基本操作（PC＆スマホ両対応）</div>
-                ・<b>WASD / 矢印キー / 画面十字キー / 隣接マスクリック</b>：移動＆敵への体当たり攻撃<br>
-                ・<b>Space / Enter</b>：目の前の敵を攻撃・店主に話しかける・階段を下りる<br>
-                ・<b>Gキー（💥掴み投げ）</b>：目の前の敵や店主を掴んで遠くへ投げ飛ばす！<br>
-                ・<b>Iキー</b>：持ち物を開く（装備・食べる・飲む・読む・振る・<b>投げる</b>・合成の壺）
+                <div class="font-black text-cyan-300 mb-1">1. v3.0 快適ショートカット＆操作</div>
+                ・<b>WASD / 矢印キー / 画面十字 / マップクリック</b>：移動＆攻撃<br>
+                ・<b>Shift＋移動（または💨ダッシュON）</b>：通路や部屋をスイスイ自動ダッシュ！<br>
+                ・<b>1〜4キー</b>：登録済みクイック道具をワンタップ即発動！<br>
+                ・<b>Space / Enter</b>：攻撃・会話・階段 ／ <b>G</b>：掴み投げ ／ <b>F</b>：足元・罠引っこ抜き ／ <b>I</b>：持ち物
             </div>
             <div class="p-3 rounded-xl bg-black/45 border border-purple-900/50">
-                <div class="font-black text-amber-300 mb-1">2. カオス6大ギミック</div>
-                ・<b>🔥 呪怨覚醒</b>：呪われた武器/盾を装備すると外せない代わりに<b>火力2.5倍＆毎ターン周囲に瘴気ダメ</b>！<br>
-                ・<b>💥 罠の引っこ抜き投擲</b>：見えている地雷罠の上で「足元/罠抜」を押すと持ち物に入り、敵に投げつけて大爆発できる！<br>
-                ・<b>🚨 迷宮の店＆泥棒</b>：絨毯の上の商品を拾って未払いのまま部屋を出ると泥棒状態に！鬼強い倍速店主から逃げ切り階段を下りれば全品タダ！<br>
-                ・<b>♨️ カオス温泉＆フロア変異</b>：温泉体質と毎階層の変異ルーレットが掛け合わさり予測不能な展開になるぞ！
+                <div class="font-black text-amber-300 mb-1">2. 個性豊かなちび妖怪たち（全6種＋店主）</div>
+                ・<b>🦝 もちもち化け狸</b>：両をちょろまかす愛嬌枠<br>
+                ・<b>🏮 提灯おばけ</b>：2マス先から可愛い炎を吐く！<br>
+                ・<b>🐱 ちび猫又</b>：倍速2回行動の素早い強敵！<br>
+                ・<b>❄️ ぷにぷに雪女</b>：鈍足ブレス＆おにぎりをカチコチに凍らせる（凍ったおにぎりは投げて氷塊大ダメ！）<br>
+                ・<b>💀 ちび骸骨侍</b>：呪い攻撃＆回復草投げで一撃浄化！<br>
+                ・<b>⚡ 雷神ちゃん（5F毎ボス）</b>：周囲2マス雷撃を放つ深層ボス！
             </div>
         </div>
     </div>
 
-    <!-- トースト通知 -->
     <div id="toast-box" class="fixed bottom-4 left-1/2 -translate-x-1/2 space-y-1.5 pointer-events-none z-50"></div>
 
     <script src="js/data.js"></script>

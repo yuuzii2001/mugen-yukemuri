@@ -1,11 +1,7 @@
 /* =====================================================================
- * MUGEN YUKEMURI v2.0 - 和風漆黒×金箔スタイルシート
+ * MUGEN YUKEMURI v3.0 - スタイルシート
  * ===================================================================== */
-:root {
-    --bg-base: #07050c;
-    --accent-gold: #f59e0b;
-}
-
+:root { --bg-base: #07050c; }
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: #07050c; }
 ::-webkit-scrollbar-thumb { background: #4c2d73; border-radius: 4px; }
@@ -16,12 +12,11 @@ body {
     user-select: none;
     -webkit-tap-highlight-color: transparent;
 }
-
 .font-cinzel { font-family: 'Cinzel', serif; }
 
 .dpad-btn {
-    background: rgba(16, 12, 28, 0.82);
-    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(16, 12, 28, 0.84);
+    border: 1px solid rgba(245, 158, 11, 0.38);
     border-radius: 10px;
     color: #fef3c7;
     font-weight: 900;
@@ -32,15 +27,22 @@ body {
     backdrop-filter: blur(4px);
     transition: transform 0.08s;
 }
-.dpad-btn:active {
-    transform: scale(0.9);
-    background: rgba(245, 158, 11, 0.45);
-}
+.dpad-btn:active { transform: scale(0.9); background: rgba(245, 158, 11, 0.45); }
 
-.toast-msg {
-    animation: slideUp 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+.inv-tab-active {
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    color: #000;
+    border-color: #fde68a;
 }
+.inv-tab-idle {
+    background: #100b1b;
+    color: #cbd5e1;
+    border-color: #3b2a5c;
+}
+.inv-tab-idle:hover { background: #1e1532; color: #fff; }
+
+.toast-msg { animation: slideUp 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards; }
 @keyframes slideUp {
-    from { transform: translateY(16px); opacity: 0; }
+    from { transform: translateY(14px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
 }
