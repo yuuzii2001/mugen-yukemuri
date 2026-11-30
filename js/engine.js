@@ -152,8 +152,10 @@ const Engine = {
     inDungeon: false,
     autoFace: true,
     dashMode: false,
+    WAREHOUSE_MAX: 50,
     forgeBaseUid: null,
     forgeMatUid: null,
+    pendingSalvage: null,
 
     // 自動歩行・自動回復用ステート
     autoTimer: null,
@@ -284,7 +286,7 @@ const Engine = {
 
     moveToWarehouse(uid) {
         const p = this.profile;
-        if (p.warehouse.length >= 30) { UI.toast("⚠️ 倉庫がいっぱいだ(30/30)！", "rose"); return; }
+        if (p.warehouse.length >= this.WAREHOUSE_MAX) { UI.toast(`⚠️ 倉庫がいっぱいだ(${p.warehouse.length}/${this.WAREHOUSE_MAX})！不要品を売ろう`, "rose"); return; }
         const idx = p.inventory.findIndex(x => x.uid === uid);
         if (idx === -1) return;
         const item = p.inventory[idx];
@@ -315,14 +317,39 @@ const Engine = {
         this.save(false);
     },
 
+    sellFromWarehouse(uid) {
+        const p = this.profile;
+        const idx = p.warehouse.findIndex(x => x.uid === uid);
+        if (idx === -1) return;
+        const item = p.warehouse[idx];
+        const gain = Math.max(20, Math.floor((item.price || 60) * 0.5) + (item.plus || 0) * 25);
+        p.warehouse.splice(idx, 1);
+        p.gold += gain;
+        SFX.coin();
+        UI.toast(`🪙 【${this.getItemDisplayName(item, false)}】を ${gain}両 で売却した！`, "amber");
+        UI.refreshHub();
+        UI.openWarehouseModal();
+        this.save(false);
+    },
+
+    // 手持ち・倉庫の両方から装備を検索（二度手間ゼロ合成用！）
+    findHubItem(uid) {
+        const p = this.profile;
+        const iIdx = p.inventory.findIndex(x => x.uid === uid);
+        if (iIdx !== -1) return { list: p.inventory, idx: iIdx, item: p.inventory[iIdx], loc: "inv" };
+        const wIdx = p.warehouse.findIndex(x => x.uid === uid);
+        if (wIdx !== -1) return { list: p.warehouse, idx: wIdx, item: p.warehouse[wIdx], loc: "wh" };
+        return null;
+    },
+
     selectForgeItem(uid) {
         if (this.forgeBaseUid === uid) { this.forgeBaseUid = null; this.forgeMatUid = null; }
         else if (!this.forgeBaseUid) { this.forgeBaseUid = uid; }
         else if (this.forgeMatUid === uid) { this.forgeMatUid = null; }
         else {
-            const base = this.profile.inventory.find(x => x.uid === this.forgeBaseUid);
-            const mat = this.profile.inventory.find(x => x.uid === uid);
-            if (!base || !mat || base.cat !== mat.cat) {
+            const baseRef = this.findHubItem(this.forgeBaseUid);
+            const matRef = this.findHubItem(uid);
+            if (!baseRef || !matRef || baseRef.item.cat !== matRef.item.cat) {
                 UI.toast("⚠️ 同じ種類（武器＋武器 / 盾＋盾）を選んでくれ！", "rose");
                 return;
             }
@@ -335,26 +362,32 @@ const Engine = {
         const p = this.profile;
         if (!this.forgeBaseUid || !this.forgeMatUid) return;
         if (p.gold < 100) { SFX.alert(); UI.toast("⚠️ 合成費用100両が足りないぞ！", "rose"); return; }
-        const base = p.inventory.find(x => x.uid === this.forgeBaseUid);
-        const matIdx = p.inventory.findIndex(x => x.uid === this.forgeMatUid);
-        if (!base || matIdx === -1) return;
-        const mat = p.inventory[matIdx];
-        if (base.cat !== mat.cat) return;
+        const baseRef = this.findHubItem(this.forgeBaseUid);
+        const matRef = this.findHubItem(this.forgeMatUid);
+        if (!baseRef || !matRef || baseRef.item.cat !== matRef.item.cat) return;
+
+        const base = baseRef.item;
+        const mat = matRef.item;
 
         p.gold -= 100;
         base.plus += (mat.plus || 0) + 1;
         base.seals = Array.from(new Set([...(base.seals || []), ...(mat.seals || [])]));
         if (mat.cursed) base.cursed = true;
-        if (p.weaponUid === mat.uid) p.weaponUid = base.uid;
-        if (p.shieldUid === mat.uid) p.shieldUid = base.uid;
+        if (baseRef.loc === "inv") {
+            if (p.weaponUid === mat.uid) p.weaponUid = base.uid;
+            if (p.shieldUid === mat.uid) p.shieldUid = base.uid;
+        } else {
+            if (p.weaponUid === mat.uid) p.weaponUid = null;
+            if (p.shieldUid === mat.uid) p.shieldUid = null;
+        }
         p.quickSlots = p.quickSlots.map(q => q === mat.uid ? null : q);
-        p.inventory.splice(matIdx, 1);
+        matRef.list.splice(matRef.idx, 1);
 
         this.forgeBaseUid = null;
         this.forgeMatUid = null;
         SFX.levelUp();
         UI.toast(`🔥 無限印合成成功！【${this.getItemDisplayName(base, false)}】誕生！`, "amber");
-        document.getElementById("talk-guren").innerText = `「カンッ！最高にヤバい印が宿ったぜ！こいつで迷宮の妖怪どもをぶった斬ってこい！」`;
+        document.getElementById("talk-guren").innerText = `「カンッ！倉庫の素材も丸ごと溶かして最強の印を宿したぜ！こいつで迷宮をぶった斬ってこい！」`;
         UI.refreshHub();
         UI.renderForgeModal();
         this.save(false);
@@ -362,13 +395,13 @@ const Engine = {
 
     uncurseAllHub() {
         const p = this.profile;
-        const cursedList = p.inventory.filter(x => x.cursed);
-        if (cursedList.length === 0) { UI.toast("✨ 呪われた装備は持っていないぞ！", "cyan"); return; }
+        const cursedList = [...p.inventory, ...p.warehouse].filter(x => x.cursed);
+        if (cursedList.length === 0) { UI.toast("✨ 呪われた装備は手持ちにも倉庫にも無いぞ！", "cyan"); return; }
         if (p.gold < 50) { SFX.alert(); UI.toast("⚠️ お祓い代50両が足りないぞ！", "rose"); return; }
         p.gold -= 50;
         cursedList.forEach(x => x.cursed = false);
         SFX.buff();
-        UI.toast(`✨ ${cursedList.length}個の装備の呪いを解いた！`, "emerald");
+        UI.toast(`✨ 手持ち＆倉庫の計${cursedList.length}個の呪いを解いた！`, "emerald");
         UI.refreshHub();
         UI.renderForgeModal();
         this.save(false);
@@ -541,12 +574,12 @@ const Engine = {
     startDungeonRun(barehandedMode = false) {
         const p = this.profile;
         if (barehandedMode) {
-            if (p.inventory.length + p.warehouse.length > 30) {
+            if (p.inventory.length + p.warehouse.length > this.WAREHOUSE_MAX) {
                 SFX.alert();
                 UI.toast(`⚠️ 倉庫の空きが足りない（手持ち${p.inventory.length}個を預けるには倉庫に空きが必要）！`, "rose");
                 return;
             }
-            while (p.inventory.length > 0 && p.warehouse.length < 30) {
+            while (p.inventory.length > 0 && p.warehouse.length < this.WAREHOUSE_MAX) {
                 const it = p.inventory.pop();
                 if (it.uid === p.weaponUid) p.weaponUid = null;
                 if (it.uid === p.shieldUid) p.shieldUid = null;
@@ -1909,7 +1942,26 @@ const Engine = {
         this.cancelAuto();
         this.clearRunState();
         const r = this.run, p = this.profile;
+        this.pendingSalvage = null;
+
         if (!survived) {
+            // 敗北時点の所持品を「玉藻の飛脚便（最大2個直送）」候補として退避（未払いフラグは解除）
+            const snapshotItems = p.inventory.map(it => {
+                const clone = Object.assign({}, it, {
+                    seals: Array.isArray(it.seals) ? [...it.seals] : [],
+                    forSale: false
+                });
+                delete clone.salePrice;
+                return clone;
+            });
+            this.pendingSalvage = {
+                items: snapshotItems,
+                selectedUids: [],
+                weaponUid: p.weaponUid,
+                shieldUid: p.shieldUid
+            };
+
+            // リロード悪用防止のため先に基本装備＆所持金半減を確定セーブ
             p.gold = Math.floor(p.gold * 0.5);
             const w = makeItemInstance("katana_murasame", 0);
             const s = makeItemInstance("shield_oni", 0);
@@ -1930,17 +1982,57 @@ const Engine = {
         document.getElementById("res-title").innerText = survived ? "♨️ 生還成功！" : "💀 迷宮で力尽きた……";
         document.getElementById("res-desc").innerText = survived
             ? descText + " 持ち帰った装備を倉庫や合成釜で活かそう！"
-            : descText + " 手持ちは失ったが、玉藻の倉庫と基本装備は無事だ！";
+            : descText + " 倒れる直前に玉藻の狐火が飛んできた！手持ちから2つだけ倉庫へ直送できるぞ！";
         document.getElementById("res-stats").innerHTML = `
             <div class="flex justify-between"><span>到達階層</span><b class="text-amber-300">${r.floor}F (最深 ${p.bestFloor}F)</b></div>
             <div class="flex justify-between"><span>到達レベル</span><b class="text-cyan-300">Lv.${r.lv}</b></div>
             <div class="flex justify-between"><span>今回撃破数</span><b class="text-white">${r.killsThisRun}体</b></div>
             <div class="flex justify-between"><span>残所持金</span><b class="text-yellow-300">${p.gold}両</b></div>
         `;
+
+        UI.renderResultSalvage();
         UI.toggleModal("result-modal", true);
     },
 
+    toggleSalvageItem(uid) {
+        const s = this.pendingSalvage;
+        if (!s) return;
+        const idx = s.selectedUids.indexOf(uid);
+        if (idx !== -1) {
+            s.selectedUids.splice(idx, 1);
+            SFX.step();
+        } else {
+            if (s.selectedUids.length >= 2) {
+                SFX.alert();
+                UI.toast("⚠️ 倉庫へ送れるのは2つまで！別を選ぶには一度タップして外してくれ", "amber");
+                return;
+            }
+            s.selectedUids.push(uid);
+            SFX.pickup();
+        }
+        UI.renderResultSalvage();
+    },
+
     returnToHubFromResult() {
+        const s = this.pendingSalvage;
+        if (s && s.selectedUids.length > 0) {
+            const p = this.profile;
+            const sentNames = [];
+            for (const uid of s.selectedUids) {
+                const it = s.items.find(x => x.uid === uid);
+                if (it) {
+                    // 倉庫が上限でも形見直送は溢れさせず確実に受け取る！
+                    p.warehouse.push(it);
+                    sentNames.push(this.getItemDisplayName(it, false));
+                }
+            }
+            this.save(false);
+            SFX.buff();
+            if (sentNames.length > 0) {
+                UI.toast(`🦊 倉庫へ直送完了！【${sentNames.join(" / ")}】`, "emerald");
+            }
+        }
+        this.pendingSalvage = null;
         UI.toggleModal("result-modal", false);
         this.enterHub();
     },

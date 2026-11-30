@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>MUGEN YUKEMURI v3.2 〜ちび妖怪とカオス迷宮の温泉宿〜</title>
+    <title>MUGEN YUKEMURI v3.3 〜ちび妖怪とカオス迷宮の温泉宿〜</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
@@ -16,7 +16,7 @@
             <div class="text-center mb-5">
                 <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-950/85 border border-amber-400/45 text-amber-300 text-[11px] font-black tracking-widest mb-2">
                     <span>CHIBI ROGUELIKE × ONSEN HUB × CHAOS DUNGEON</span>
-                    <span class="px-1.5 py-0.5 rounded bg-amber-400 text-black text-[9px]">VER 3.2</span>
+                    <span class="px-1.5 py-0.5 rounded bg-amber-400 text-black text-[9px]">VER 3.3</span>
                 </div>
                 <h1 class="font-cinzel text-3xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-rose-300 to-purple-400 tracking-wider drop-shadow-lg">
                     MUGEN YUKEMURI
@@ -121,7 +121,7 @@
                         <button onclick="UI.openInventoryModal()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-black text-xs">
                             🎒 装備・持ち物整理 (<span id="hub-inv-cnt">0/20</span>)
                         </button>
-                        <span>📦 倉庫: <b id="hub-wh-cnt" class="text-amber-300">0/30</b></span>
+                        <span>📦 倉庫: <b id="hub-wh-cnt" class="text-amber-300">0/50</b></span>
                     </div>
                 </div>
 
@@ -133,7 +133,7 @@
                             <span class="absolute bottom-1 right-1 bg-black/75 text-[9px] px-1 rounded text-amber-300">🔍</span>
                         </div>
                         <div class="space-y-2 text-left flex-1 min-w-0">
-                            <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/30 text-amber-300 font-bold text-[9px] uppercase">Inn Proprietor</span>
+                            <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold text-[9px] uppercase">Inn Proprietor</span>
                             <h3 class="text-base font-black text-white">狐耳の女将・玉藻</h3>
                             <p id="talk-okami" class="text-xs text-slate-200 leading-relaxed">「おかえりなさいませ♪秘湯で不思議な体質を宿すもよし、大事な霊刀を倉庫へ預けるもよしですよ。」</p>
                             <div class="flex flex-wrap gap-2 pt-1">
@@ -153,7 +153,7 @@
                             <span class="absolute bottom-1 right-1 bg-black/75 text-[9px] px-1 rounded text-rose-300">🔍</span>
                         </div>
                         <div class="space-y-2 text-left flex-1 min-w-0">
-                            <span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400/30 text-rose-300 font-bold text-[9px] uppercase">Cauldron Blacksmith</span>
+                            <span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-bold text-[9px] uppercase">Cauldron Blacksmith</span>
                             <h3 class="text-base font-black text-white">合成の鬼娘・紅蓮</h3>
                             <p id="talk-guren" class="text-xs text-slate-200 leading-relaxed">「いい妖刀拾ってきたじゃねぇか！あたしの合成釜で印を無制限にブチ込んでやるよ！」</p>
                             <div class="flex flex-wrap gap-2 pt-1">
@@ -406,7 +406,7 @@
     <div id="warehouse-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) UI.toggleModal('warehouse-modal', false)">
         <div class="max-w-3xl w-full bg-[#150f22] border-2 border-amber-500/50 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3 max-h-[88vh] flex flex-col">
             <div class="flex justify-between items-center border-b border-purple-900/50 pb-2.5 shrink-0">
-                <h3 class="font-black text-sm text-amber-300">📦 玉藻の倉庫（タップで預け入れ ⇔ 引き出し）</h3>
+                <h3 class="font-black text-sm text-amber-300">📦 玉藻の倉庫（50枠・預入⇔引出 / 不要品は即売却OK）</h3>
                 <button onclick="UI.toggleModal('warehouse-modal', false)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-white font-bold">✕ 閉じる</button>
             </div>
             <div class="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -415,7 +415,7 @@
                     <div id="wh-inv-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
                 </div>
                 <div class="bg-black/45 border border-slate-800 rounded-2xl p-3 space-y-2">
-                    <div class="text-xs font-black text-amber-300">📦 倉庫 (<span id="wh-box-cnt">0/30</span>)</div>
+                    <div class="text-xs font-black text-amber-300">📦 倉庫 (<span id="wh-box-cnt">0/50</span>)</div>
                     <div id="wh-box-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
                 </div>
             </div>
@@ -429,7 +429,7 @@
                 <h3 class="font-black text-sm text-rose-300">🔥 紅蓮の無限印・合成釜（費用100両 / 解呪50両）</h3>
                 <button onclick="UI.toggleModal('forge-modal', false)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-white font-bold">✕ 閉じる</button>
             </div>
-            <p class="text-[11px] text-slate-300">手持ちの同種装備（武器＋武器 / 盾＋盾）を選び、ベースへ強化値と印を無限に合成できるぞ！</p>
+            <p class="text-[11px] text-slate-300">手持ち・倉庫どちらの同種装備（武器＋武器 / 盾＋盾）も<b>出し入れ不要で直接合成</b>できるぞ！</p>
             <div id="forge-selection-status" class="p-2.5 rounded-xl bg-black/55 border border-rose-500/35 text-xs text-amber-200 font-bold"></div>
             <div id="forge-equip-list" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
             <div class="flex gap-2 pt-2 border-t border-rose-900/40 shrink-0">
@@ -474,14 +474,30 @@
         </div>
     </div>
 
-    <!-- リザルトモーダル -->
-    <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="max-w-md w-full bg-[#150f22] border-2 border-amber-400/70 rounded-3xl p-6 text-center shadow-2xl space-y-4">
-            <div id="res-tag" class="inline-block px-3 py-1 rounded-full bg-rose-950 text-rose-300 text-[10px] font-black tracking-widest">DUNGEON RESULT</div>
-            <h2 id="res-title" class="text-2xl sm:text-3xl font-black text-white">力尽きた……</h2>
-            <p id="res-desc" class="text-xs text-slate-300 leading-relaxed"></p>
-            <div id="res-stats" class="bg-black/50 border border-purple-900/50 rounded-2xl p-3 text-xs space-y-1.5 text-left"></div>
-            <button onclick="Engine.returnToHubFromResult()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-600 text-black font-black text-sm shadow-lg">
+    <!-- リザルトモーダル（敗北時：形見2つを倉庫へ直送機能付き！） -->
+    <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+        <div class="max-w-lg w-full bg-[#150f22] border-2 border-amber-400/70 rounded-3xl p-4 sm:p-6 text-center shadow-2xl flex flex-col max-h-[92vh] gap-3">
+            <div class="space-y-1.5 shrink-0">
+                <div id="res-tag" class="inline-block px-3 py-1 rounded-full bg-rose-950 text-rose-300 text-[10px] font-black tracking-widest">DUNGEON RESULT</div>
+                <h2 id="res-title" class="text-xl sm:text-2xl font-black text-white">力尽きた……</h2>
+                <p id="res-desc" class="text-xs text-slate-300 leading-relaxed"></p>
+            </div>
+            <div id="res-stats" class="bg-black/50 border border-purple-900/50 rounded-2xl p-2.5 text-xs space-y-1 text-left shrink-0"></div>
+
+            <!-- 🦊 敗北時限定：2つだけ玉藻の倉庫へ送るエリア -->
+            <div id="res-salvage-box" class="hidden flex-1 min-h-0 flex flex-col bg-amber-950/25 border border-amber-400/55 rounded-2xl p-3 gap-2 text-left">
+                <div class="flex justify-between items-center gap-2 shrink-0">
+                    <div>
+                        <div class="text-xs font-black text-amber-300">🦊 玉藻の飛脚便（2つだけ倉庫へ直送！）</div>
+                        <div class="text-[10px] text-slate-300">大事な武器やレア道具を2つまでタップして選べ！</div>
+                    </div>
+                    <span id="res-salvage-count" class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-200 font-black text-xs shrink-0">0 / 2</span>
+                </div>
+                <div id="res-salvage-list" class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1 max-h-52"></div>
+                <div id="res-salvage-note" class="text-[10px] text-cyan-200 font-bold shrink-0"></div>
+            </div>
+
+            <button id="btn-res-return" onclick="Engine.returnToHubFromResult()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-600 hover:brightness-110 text-black font-black text-sm shadow-lg shrink-0 transition active:scale-95">
                 ♨️ 湯けむり万屋へ戻る
             </button>
         </div>
@@ -502,11 +518,11 @@
     <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) UI.toggleModal('help-modal', false)">
         <div class="max-w-lg w-full bg-[#140e21] border border-amber-500/50 rounded-3xl p-5 space-y-3 text-xs text-slate-200 leading-relaxed max-h-[85vh] overflow-y-auto">
             <div class="flex justify-between items-center">
-                <h3 class="text-base font-black text-amber-300">📖 MUGEN YUKEMURI v3.2 操作＆快適ガイド</h3>
+                <h3 class="text-base font-black text-amber-300">📖 MUGEN YUKEMURI v3.3 操作＆快適ガイド</h3>
                 <button onclick="UI.toggleModal('help-modal', false)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold">✕</button>
             </div>
             <div class="p-3 rounded-xl bg-black/45 border border-purple-900/50">
-                <div class="font-black text-cyan-300 mb-1">1. v3.2 快適操作（日本語IME ONでも100%動作！）</div>
+                <div class="font-black text-cyan-300 mb-1">1. v3.3 快適操作（日本語IME ONでも100%動作！）</div>
                 ・<b>マップの行きたいマスをタップ／クリック</b>：最短ルートで自動歩行！敵が見えたら安全に即停止<br>
                 ・<b>WASD / 矢印 / テンキー / 十字キー長押し</b>：移動＆敵へ体当たり攻撃（斜めは Q/E/Z/C または テンキー1/3/7/9）<br>
                 ・<b>Shift＋移動（または💨ダッシュON）</b>：通路のカーブも自動で曲がるスイスイダッシュ！<br>

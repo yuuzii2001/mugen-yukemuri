@@ -168,7 +168,7 @@ const UI = {
         document.getElementById("hub-gold").innerText = p.gold.toLocaleString();
         document.getElementById("hub-onsen-text").innerText = p.onsenTrait ? p.onsenTrait.name : "未入浴";
         document.getElementById("hub-inv-cnt").innerText = `${p.inventory.length}/20`;
-        document.getElementById("hub-wh-cnt").innerText = `${p.warehouse.length}/30`;
+        document.getElementById("hub-wh-cnt").innerText = `${p.warehouse.length}/${Engine.WAREHOUSE_MAX}`;
 
         const w = Engine.getEquippedWeapon();
         const s = Engine.getEquippedShield();
@@ -191,22 +191,40 @@ const UI = {
     openWarehouseModal() {
         const p = Engine.profile;
         document.getElementById("wh-inv-cnt").innerText = `${p.inventory.length}/20`;
-        document.getElementById("wh-box-cnt").innerText = `${p.warehouse.length}/30`;
-        const renderRow = (item, actionLabel, fnName) => {
+        document.getElementById("wh-box-cnt").innerText = `${p.warehouse.length}/${Engine.WAREHOUSE_MAX}`;
+        const renderInvRow = (item) => {
             const isEq = p.weaponUid === item.uid || p.shieldUid === item.uid;
             return `
-                <button onclick="Engine.${fnName}('${item.uid}')" class="w-full p-2 rounded-xl bg-[#161024] hover:bg-[#23193a] border border-purple-900/60 flex items-center gap-2.5 text-left transition">
+                <button onclick="Engine.moveToWarehouse('${item.uid}')" class="w-full p-2 rounded-xl bg-[#161024] hover:bg-[#23193a] border border-purple-900/60 flex items-center gap-2.5 text-left transition">
                     <img src="assets/img/${item.img}.jpg" class="w-9 h-9 rounded-lg object-cover border border-amber-500/40 shrink-0">
                     <div class="flex-1 min-w-0">
                         <div class="text-xs font-black ${item.cursed ? "text-fuchsia-300" : "text-white"} truncate">${isEq ? "★" : ""}${Engine.getItemDisplayName(item, false)}</div>
                         <div class="text-[10px] text-amber-300 truncate">${Engine.getItemSealsText(item) || item.desc}</div>
                     </div>
-                    <span class="text-[10px] font-black text-cyan-300 shrink-0">${actionLabel}</span>
+                    <span class="text-[10px] font-black text-cyan-300 shrink-0">預ける ➔</span>
                 </button>
             `;
         };
-        document.getElementById("wh-inv-list").innerHTML = p.inventory.length ? p.inventory.map(it => renderRow(it, "預ける ➔", "moveToWarehouse")).join("") : `<div class="text-center py-6 text-xs text-slate-500">手持ちが空です</div>`;
-        document.getElementById("wh-box-list").innerHTML = p.warehouse.length ? p.warehouse.map(it => renderRow(it, "⬅ 出す", "moveToInventory")).join("") : `<div class="text-center py-6 text-xs text-slate-500">倉庫は空です</div>`;
+        const renderWhRow = (item) => {
+            const sellVal = Math.max(20, Math.floor((item.price || 60) * 0.5) + (item.plus || 0) * 25);
+            return `
+                <div class="w-full p-1.5 rounded-xl bg-[#161024] border border-purple-900/60 flex items-center gap-2">
+                    <button onclick="Engine.moveToInventory('${item.uid}')" class="flex-1 min-w-0 flex items-center gap-2 text-left hover:opacity-90 transition">
+                        <img src="assets/img/${item.img}.jpg" class="w-9 h-9 rounded-lg object-cover border border-amber-500/40 shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <div class="text-xs font-black ${item.cursed ? "text-fuchsia-300" : "text-white"} truncate">${Engine.getItemDisplayName(item, false)}</div>
+                            <div class="text-[10px] text-amber-300 truncate">${Engine.getItemSealsText(item) || item.desc}</div>
+                        </div>
+                        <span class="text-[10px] font-black text-cyan-300 shrink-0">⬅ 出す</span>
+                    </button>
+                    <button onclick="Engine.sellFromWarehouse('${item.uid}')" class="px-2 py-1.5 rounded-lg bg-amber-950/90 hover:bg-amber-800 border border-amber-500/50 text-amber-300 font-black text-[9px] shrink-0" title="この品を売却する">
+                        🪙${sellVal}両
+                    </button>
+                </div>
+            `;
+        };
+        document.getElementById("wh-inv-list").innerHTML = p.inventory.length ? p.inventory.map(renderInvRow).join("") : `<div class="text-center py-6 text-xs text-slate-500">手持ちが空です</div>`;
+        document.getElementById("wh-box-list").innerHTML = p.warehouse.length ? p.warehouse.map(renderWhRow).join("") : `<div class="text-center py-6 text-xs text-slate-500">倉庫は空です</div>`;
         this.toggleModal("warehouse-modal", true);
     },
 
@@ -218,31 +236,42 @@ const UI = {
 
     renderForgeModal() {
         const p = Engine.profile;
-        const equips = p.inventory.filter(x => x.cat === "weapon" || x.cat === "shield");
-        const base = equips.find(x => x.uid === Engine.forgeBaseUid);
-        const mat = equips.find(x => x.uid === Engine.forgeMatUid);
+        const invEq = p.inventory.filter(x => x.cat === "weapon" || x.cat === "shield").map(it => ({ it, loc: "inv" }));
+        const whEq = p.warehouse.filter(x => x.cat === "weapon" || x.cat === "shield").map(it => ({ it, loc: "wh" }));
+        const allEq = [...invEq, ...whEq];
+        const baseObj = allEq.find(e => e.it.uid === Engine.forgeBaseUid);
+        const matObj = allEq.find(e => e.it.uid === Engine.forgeMatUid);
+        const base = baseObj ? baseObj.it : null;
+        const mat = matObj ? matObj.it : null;
+
         document.getElementById("forge-selection-status").innerText = !base
-            ? "① 強化したい【ベース装備】を1つ選んでくれ！"
+            ? "① 強化したい【ベース装備】を1つ選んでくれ！（手持ち・倉庫どっちでもOK）"
             : (!mat ? `ベース：【${Engine.getItemDisplayName(base, false)}】➔ ② 溶かす【素材装備】を選べ！`
                     : `🔥 【${Engine.getItemDisplayName(base, false)}】＋【${Engine.getItemDisplayName(mat, false)}】準備OK！${mat.cursed ? "（※呪いも移るぞ！）" : ""}`);
         document.getElementById("btn-do-synth").disabled = !(base && mat);
-        document.getElementById("forge-equip-list").innerHTML = equips.length
-            ? equips.map(it => {
+        document.getElementById("forge-equip-list").innerHTML = allEq.length
+            ? allEq.map(({ it, loc }) => {
                 const tag = it.uid === Engine.forgeBaseUid ? "🔥ベース" : (it.uid === Engine.forgeMatUid ? "⚗️素材" : "選択");
                 const border = it.uid === Engine.forgeBaseUid ? "border-amber-400 bg-amber-950/35"
                              : (it.uid === Engine.forgeMatUid ? "border-rose-400 bg-rose-950/35" : "border-purple-900/50 bg-black/50");
+                const locBadge = loc === "inv"
+                    ? `<span class="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-200 text-[9px] font-black">🎒手持ち</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-500/40 text-amber-200 text-[9px] font-black">📦倉庫</span>`;
                 return `
                     <button onclick="Engine.selectForgeItem('${it.uid}')" class="w-full p-2.5 rounded-xl border ${border} flex items-center gap-3 text-left transition">
                         <img src="assets/img/${it.img}.jpg" class="w-10 h-10 rounded-lg object-cover border border-amber-500/40 shrink-0">
                         <div class="flex-1 min-w-0">
-                            <div class="text-xs font-black ${it.cursed ? "text-fuchsia-300" : "text-white"} truncate">${Engine.getItemDisplayName(it, false)}</div>
-                            <div class="text-[10px] text-amber-300 truncate">印: ${Engine.getItemSealsText(it) || "なし"}</div>
+                            <div class="flex items-center gap-1.5">
+                                ${locBadge}
+                                <span class="text-xs font-black ${it.cursed ? "text-fuchsia-300" : "text-white"} truncate">${Engine.getItemDisplayName(it, false)}</span>
+                            </div>
+                            <div class="text-[10px] text-amber-300 truncate mt-0.5">${it.cat === "weapon" ? "攻" : "防"}${Engine.calcItemPower(it)} ｜ 印: ${Engine.getItemSealsText(it) || "なし"}</div>
                         </div>
                         <span class="text-[10px] font-black text-cyan-300 shrink-0">${tag}</span>
                     </button>
                 `;
             }).join("")
-            : `<div class="text-center py-6 text-xs text-slate-400">手持ちに武器・盾がありません</div>`;
+            : `<div class="text-center py-6 text-xs text-slate-400">手持ち・倉庫に武器・盾がありません</div>`;
     },
 
     openShopHubModal() {
@@ -512,6 +541,58 @@ const UI = {
                 </button>
             `).join("");
         this.toggleModal("pot-modal", true);
+    },
+    /* ---------------- 敗北時：形見2つを倉庫へ直送UI ---------------- */
+    renderResultSalvage() {
+        const box = document.getElementById("res-salvage-box");
+        const list = document.getElementById("res-salvage-list");
+        const cntEl = document.getElementById("res-salvage-count");
+        const noteEl = document.getElementById("res-salvage-note");
+        const retBtn = document.getElementById("btn-res-return");
+        const s = Engine.pendingSalvage;
+
+        if (!s || !s.items || s.items.length === 0) {
+            box.classList.add("hidden");
+            retBtn.innerText = "♨️ 湯けむり万屋へ戻る";
+            return;
+        }
+
+        box.classList.remove("hidden");
+        const selCount = s.selectedUids.length;
+        const maxPick = Math.min(2, s.items.length);
+        cntEl.innerText = `${selCount} / ${maxPick}`;
+
+        const whNow = Engine.profile ? Engine.profile.warehouse.length : 0;
+        noteEl.innerText = whNow >= Engine.WAREHOUSE_MAX
+            ? `※倉庫は現在 ${whNow}/${Engine.WAREHOUSE_MAX} だが、形見2個は特別枠でそのまま受け入れるぞ！`
+            : `現在の倉庫空き：${whNow}/${Engine.WAREHOUSE_MAX}枠（選んだ品は倉庫へ直送されるぞ！）`;
+
+        list.innerHTML = s.items.map(it => {
+            const picked = s.selectedUids.includes(it.uid);
+            const isEq = s.weaponUid === it.uid || s.shieldUid === it.uid;
+            const stat = it.cat === "weapon" ? `攻${Engine.calcItemPower(it)}`
+                       : it.cat === "shield" ? `防${Engine.calcItemPower(it)}` : "";
+            return `
+                <button onclick="Engine.toggleSalvageItem('${it.uid}')" class="p-2 rounded-xl border text-left flex items-center gap-2 transition ${picked ? "border-amber-400 bg-amber-500/25 ring-2 ring-amber-400/70" : "border-purple-900/60 bg-black/55 hover:bg-[#1e1532]"}">
+                    <img src="assets/img/${it.img}.jpg" class="w-9 h-9 rounded-lg object-cover border ${picked ? "border-amber-300" : "border-slate-700"} shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[11px] font-black ${it.cursed ? "text-fuchsia-300" : "text-white"} truncate">
+                            ${isEq ? "★" : ""}${Engine.getItemDisplayName(it, false)}
+                        </div>
+                        <div class="text-[9px] text-amber-200 truncate">
+                            ${stat ? stat + " " : ""}${Engine.getItemSealsText(it) || it.desc}
+                        </div>
+                    </div>
+                    <span class="text-xs font-black shrink-0 ${picked ? "text-amber-300" : "text-slate-600"}">${picked ? "✅" : "○"}</span>
+                </button>
+            `;
+        }).join("");
+
+        if (selCount > 0) {
+            retBtn.innerText = `🦊 選んだ${selCount}個を倉庫へ送り、湯けむり万屋へ戻る`;
+        } else {
+            retBtn.innerText = `♨️ 何も送らず湯けむり万屋へ戻る（${maxPick}個まで選択可）`;
+        }
     }
 };
 
